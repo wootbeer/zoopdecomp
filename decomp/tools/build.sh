@@ -4,7 +4,8 @@
 #
 # Uses $WATCOM10 (Watcom C/C++ 10.0, for the byte match) if set, otherwise
 # Open Watcom 2.0 in $WATCOM (default /opt/ow), which gets close but not exact.
-# Flags: register calling (-3r), no stack checks (-s), full optimisation.
+# Flags: register calling (-3r), no stack checks (-s), full optimisation,
+# natural structure alignment (-zp4: LEVEL, TUPDATE and SPRITE have holes).
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=$1; shift
@@ -17,5 +18,5 @@ fi
 export WATCOM=${WATCOM:-/opt/ow}
 export PATH=$WATCOM/binl64:$WATCOM/binl:$PATH
 export INCLUDE=$here/src:$WATCOM/h
-wcc386 -q -bt=dos -3r -s -oxat -zp1 -fo="$obj" "$src"
+wcc386 -q -bt=dos -3r -s -oxat -zp4 -fo="$obj" "$src"
 python3 "$here/tools/match.py" "$exe" "$obj" "$@"

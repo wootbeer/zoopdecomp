@@ -14,3 +14,117 @@
 00010f8c SPal
 00010ff8 BlackPal
 0001b524 main
+
+# Game functions identified while working out the data layout
+00010034 PCXImageLoad           # PCXIMAGE::Load(name, buf)
+000104a0 GFXLoad                # GFX::Load(name)
+00010840 SoundInit
+00010968 SoundLoad
+000109cc SoundPlay
+00010a8c SoundPlayQuiet         # descriptive: SoundPlay at volume 38
+00010be8 MusicPlay
+00010c7c MusicEnd
+00010cc4 SoundFree
+0001105c SetPal
+000116d0 MAPUpdateSetup
+00011980 SPRITEResetAll
+000119dc SPRITEGetFree
+00011a0c SPRITEAnim
+00011a90 SPRITENewAnim
+00011b08 WorkoutLine
+00011bd0 SpriteLine
+00011d08 SPRITEPrepare
+00012848 NET_Update
+00017d94 MOUSEReset
+00017dd0 MOUSEGet
+000196a0 SetLevel
+0001aa9c SetAdjustables
+0001b0a0 SetupJoystick
+00020988 ReadConfig             # reads zoop.set (front end module)
+
+# gfxcomp8 asm blitters (0x1b988-0x1cf6b are the 256 run handlers, table at 0x1cf6c)
+0001d36c BlitComp8Sprite32x32
+0001d948 BlitComp8SSprite32x32
+
+# Libraries (not decompiled). AIL DOS helper names are guesses.
+00023a82 MEM_alloc_lock
+00023aa3 MEM_free_lock
+00023b75 AIL_vmm_lock_range
+00023bde AIL_vmm_unlock_range
+00023c03 AIL_vmm_lock
+00023c1a AIL_vmm_unlock
+000241ee FILE_size
+0002423a FILE_read
+00024540 fopen
+000245d6 fread
+000247e2 fseek
+000248de fgetc
+00024a41 fclose
+00024b83 ftell
+00024bb4 malloc
+00024ccd AIL_debug_log          # descriptive
+00024d73 AIL_startup
+00024eef AIL_shutdown
+00024f82 AIL_set_preference
+000257dc AIL_register_timer
+00025a30 AIL_set_timer_frequency
+00025bfa AIL_start_timer
+00025d98 AIL_release_timer_handle
+000260ac AIL_install_DIG_INI
+00026fc4 AIL_set_digital_master_volume
+00027be8 AIL_install_MDI_INI
+00027e27 AIL_allocate_sequence_handle
+00027f79 AIL_init_sequence
+00028072 AIL_start_sequence
+000280df AIL_stop_sequence
+0002814c AIL_resume_sequence
+000281b9 AIL_end_sequence
+000282a8 AIL_set_sequence_volume
+000283a0 AIL_sequence_status
+00028734 AIL_set_XMIDI_master_volume
+00029d79 AIL_create_wave_synthesizer
+00029f20 memset
+00029f38 int386x
+00029fbf ltoa
+0002a248 NETSetLookWait
+0002a258 NETSetPulseWait
+0002a274 NETUserCycle
+0002a648 NETPlayerInit          # guess: not called by the game
+0002a680 NETClearNames          # descriptive
+0002a6c8 NETFindGamePlayer
+0002a6f4 NETFindAnyPlayer       # descriptive
+0002a72c NETCheckEvent
+0002a74c NETSendEvent
+0002a7c0 NETRandomPlayer
+0002a828 NETSendAllPlayers
+0002a870 NETSetPlayerLevelSprings
+0002a940 NETIsPlayer            # descriptive
+0002a978 NETGetPlayerName
+0002a9bc NETGetPlayerType
+0002a9d0 NETGetPlayerWins       # descriptive
+0002aa18 NETGetPlayerScore      # descriptive
+0002aa5c NETFindPlayerFrom
+0002aa9c NETNotFull             # descriptive
+0002aaec NETFindIdlePlayer      # descriptive
+0002ab10 NETMaxPlayerCount      # descriptive
+0002ac9b JOYTime
+0002ad34 JOYRead
+0002aef0 itoa
+0002b0f0 SvgaInit               # SVGA::Init
+0002b5dc SvgaExit
+0002b650 SvgaGraphOn640x480x256
+0002b6d8 SvgaSetBank
+0002b6ec SvgaCls
+0002b784 SvgaGraphOff640x480x256
+0002b7de rand
+0002b802 srand
+0002ba44 KEYSetup
+0002ba8c KEYReset
+0002baa8 int386
+0002bac3 time
+0002baf0 printf
+0002bb12 delay
+0002bf4c UV_exit
+0002bfc8 UV_install
+0002c43b exit
+0002c742 fwrite

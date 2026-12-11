@@ -19,8 +19,8 @@ Layout of the code object:
 |---|---|---|
 | 0x10000 | 0x10d08 | Sprite data loader (ZOOP.OUT) and sound (ZOOP.WVL, XMI sound effects) |
 | 0x10d08 | 0x1b988 | Main module. An older copy of its source is on the CD as ZOOP.OLD |
-| 0x1b988 | 0x1d36c | Compiled sprite blitter, assembly: 256 span copy routines and their jump table |
-| 0x1d36c | 0x235cc | Front end: title screens, audio setup, options, keys, players, high scores, network lobby |
+| 0x1b988 | 0x1e5b0 | Sprite blitter (gfxcomp8), assembly: 256 run handlers, their jump table, BlitComp8Sprite32x32 and BlitComp8SSprite32x32 |
+| 0x1e5b0 | 0x23a13 | Front end: title screens, audio setup, options, keys, players, high scores, network lobby |
 | 0x23a13 | 0x24ccd | SVGA and UniVBE library (UVBELib) |
 | 0x24ccd | 0x35000 | Miles Audio Interface Library 3.03 |
 | 0x35000 | end | Watcom C run-time |

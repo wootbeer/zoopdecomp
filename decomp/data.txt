@@ -1,0 +1,211 @@
+# Zoop (1995) data globals referenced by game code (0x10000-0x23a13).
+# LINEAR_ADDR SIZE NAME  # type, notes   (sizes hex; g_XXXXXX = unnamed)
+# Not globals: 0x427cc (6 bytes "     "), 0x42e7c (40 spaces), 0x42ea8 ("    ") are initialisers
+# of local char arrays in 0x13244, 0x22c50 and 0x22cbc that Watcom 10 puts in _DATA.
+000423e8   140 LevelCon                 # LEVEL [MAXLEVELS]; main module (ZOOP.OLD); initialised, continuous play
+00042528     a DifficultyCon            # UWORD [5]; main module (ZOOP.OLD); initialised
+00042534   140 LevelLev                 # LEVEL [MAXLEVELS]; main module (ZOOP.OLD); initialised, level play
+00042674     a DifficultyLev            # UWORD [5]; main module (ZOOP.OLD); initialised
+00042680   140 LevelNet                 # LEVEL [MAXLEVELS]; main module (ZOOP.OLD); initialised, network play
+000427c0     a DifficultyNet            # UWORD [5]; main module (ZOOP.OLD); initialised
+000427d4    18 LevelMusic               # UDWORD [6]; main module (ZOOP.OLD); initialised {29,30,31,33,32,34}; descriptive: SetLevel 0x196a0 does while(lev>5) lev-=6; MusicPlay(LevelMusic[lev]) (ZOOP.OLD had a switch). Placed after the 0x13244 local initialiser, so probably a static local of SetLevel; type guess (read as low word of 4-byte entries)
+000427ec   5a0 g_427ec                  # UWORD [360][2]; front end / lobby module; initialised (x,y) screen points, read by 0x1eb28/0x1ec34/0x1edf0
+00042d8c    28 g_42d8c                  # UBYTE [40]; front end / lobby module; initialised byte table, read by 0x1ea58
+00042db4    2c g_42db4                  # UBYTE [44]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown
+00042de0    10 g_42de0                  # UBYTE [16]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown
+00042df0    10 g_42df0                  # UBYTE [16]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown
+00042e00    14 g_42e00                  # UBYTE [20]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown (size to next symbol)
+00042e14    36 g_42e14                  # UBYTE [54]; front end / lobby module; initialised scan codes A-Z,0-9,... for name entry (0x205e4)
+00042e4c    30 g_42e4c                  # BYTE [48]; front end / lobby module; initialised "ABC...XYZ0123456789!+-.?{}[]#: " (no NUL), name entry characters (0x2170c, 0x221e0)
+00044138     4 SoundMdi                 # HMDIDRIVER; sound module; descriptive; AIL_install_MDI_INI(&SoundMdi)
+0004413c     4 SoundDig                 # HDIGDRIVER; sound module; descriptive; AIL_install_DIG_INI(&SoundDig)
+00044140     2 SoundCount               # UWORD; sound module; descriptive; number of SoundLoad()ed files
+00044144   300 SoundTable               # SOUNDENTRY [64]; sound module; descriptive; filled by SoundLoad
+00044444    40 SoundSeq                 # HSEQUENCE [16]; sound module; descriptive; [0]=music, [1..15]=effects
+00044488     1 SoundInstalled           # BOOL; sound module; descriptive; set by SoundInit, checked by every sound function
+00044489     1 SoundFx                  # BOOL; sound module; ZOOP.OLD name (main: SoundFx=TRUE)
+0004448a     1 SoundMusic               # BOOL; sound module; ZOOP.OLD name (main: SoundMusic=TRUE)
+0004448c     4 LevelSet                 # LEVEL *; main module (ZOOP.OLD)
+00044490     4 DifficultySet            # UWORD *; main module (ZOOP.OLD)
+00044494    30 MemInfo                  # struct meminfo; main module (ZOOP.OLD)
+000444c4    1e Joy                      # JOYSTICK; main module (ZOOP.OLD); struct is 30 bytes, 2 bytes alignment follow
+000444e4     4 JoyNormalx               # UDWORD; main module (ZOOP.OLD)
+000444e8     4 JoyNormaly               # UDWORD; main module (ZOOP.OLD)
+000444ec   388 BackPcx                  # PCXIMAGE; main module (ZOOP.OLD)
+00044874   388 GOverPcx                 # PCXIMAGE; main module (ZOOP.OLD); no direct reference in the shipped code
+00044bfc  41a0 GSprite                  # SPRITE [NUMSPRITES]; main module (ZOOP.OLD)
+00048d9c   308 GFXCas                   # GFX; main module (ZOOP.OLD)
+000490a4    a0 GLine                    # LINE [NUMLINES]; main module (ZOOP.OLD)
+00049144    10 DangerLine               # BOOL [NUMLINES]; main module (ZOOP.OLD)
+00049154     2 GLastQuad                # WORD; main module (ZOOP.OLD)
+00049158     4 GOBJ                     # OBJECT *; main module (ZOOP.OLD)
+0004915c     4 GFRM                     # UWORD *; main module (ZOOP.OLD)
+00049160     4 GDAT                     # UBYTE **; main module (ZOOP.OLD)
+00049164     4 GANM                     # ANIM **; main module (ZOOP.OLD)
+00049168     e Score                    # UWORD [7]; main module (ZOOP.OLD)
+00049176     e Digit                    # UWORD [7]; main module (ZOOP.OLD)
+00049184     e ODigit                   # UWORD [7]; main module (ZOOP.OLD)
+00049192     8 SKill                    # UWORD [4]; main module (ZOOP.OLD)
+0004919a     8 KDigit                   # UWORD [4]; main module (ZOOP.OLD)
+000491a2     8 KODigit                  # UWORD [4]; main module (ZOOP.OLD)
+000491aa     4 SLevel                   # UWORD [2]; main module (ZOOP.OLD)
+000491ae     4 LDigit                   # UWORD [2]; main module (ZOOP.OLD)
+000491b2     4 LODigit                  # UWORD [2]; main module (ZOOP.OLD)
+000491b8     4 AuxInput                 # UDWORD; main module (ZOOP.OLD); CONTROL_*
+000491bc     1 MouseFound               # BOOL; main module (ZOOP.OLD); new (not in ZOOP.OLD); descriptive: main stores MOUSEReset() result here
+000491bd     1 Key_Down                 # UBYTE; main module (ZOOP.OLD); scan code; default 0x2c (Z)
+000491be     1 Key_Up                   # UBYTE; main module (ZOOP.OLD); default 0x1e (A)
+000491bf     1 Key_Left                 # UBYTE; main module (ZOOP.OLD); default 0x33 (,)
+000491c0     1 Key_Right                # UBYTE; main module (ZOOP.OLD); default 0x34 (.)
+000491c1     1 Key_Fire                 # UBYTE; main module (ZOOP.OLD); default 0x1d (Ctrl)
+000491c2     1 Key_Pause                # UBYTE; main module (ZOOP.OLD); default 0x19 (P)
+000491c4     2 BonusRand                # UWORD; main module (ZOOP.OLD)
+000491c6     2 BonusCount               # WORD; main module (ZOOP.OLD)
+000491c8     2 SpringFull               # WORD; main module (ZOOP.OLD)
+000491ca     c Spring                   # UWORD [6]; main module (ZOOP.OLD)
+000491d6     c SpringMerge              # UWORD [6]; main module (ZOOP.OLD)
+000491e4     8 HiTime                   # BYTE [8]; main module (ZOOP.OLD); char arrays are 4-aligned by Watcom 10 (2 bytes alignment before)
+000491ec     2 GColorThreshold          # UWORD; main module (ZOOP.OLD)
+000491f0     4 TimeSpeed                # DWORD; main module (ZOOP.OLD)
+000491f4     1 g_491f4                  # BOOL; main module (ZOOP.OLD); new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
+000491f8     4 g_491f8                  # DWORD; main module (ZOOP.OLD); new; used by 0x113dc, 0x12870, 0x1b0d8
+000491fc     2 PlayerSpeed              # WORD; main module (ZOOP.OLD)
+000491fe     2 PlayerMoveBy             # WORD; main module (ZOOP.OLD)
+00049200     2 GPlayerMode              # UWORD; main module (ZOOP.OLD)
+00049202     2 GPlayerFacing            # UWORD; main module (ZOOP.OLD)
+00049204     2 GPlayerRunLine           # WORD; main module (ZOOP.OLD)
+00049206     2 GStartRunx               # UWORD; main module (ZOOP.OLD)
+00049208     2 GStartRuny               # UWORD; main module (ZOOP.OLD)
+0004920a     2 LastLineKill             # UWORD; main module (ZOOP.OLD)
+0004920c     4 GScore                   # UDWORD; main module (ZOOP.OLD)
+00049210     4 GBScore                  # UDWORD; main module (ZOOP.OLD)
+00049214     4 Accum                    # UDWORD; main module (ZOOP.OLD)
+00049218     2 WalkLine                 # WORD; main module (ZOOP.OLD)
+0004921a     2 LastKill                 # WORD; main module (ZOOP.OLD)
+0004921c     2 NumBombs                 # WORD; main module (ZOOP.OLD)
+0004921e     2 LastBombQuad             # WORD; main module (ZOOP.OLD)
+00049220     2 LastBombKill             # WORD; main module (ZOOP.OLD)
+00049222     1 BombTwoFired             # BOOL; main module (ZOOP.OLD)
+00049224     2 FireWait                 # UWORD; main module (ZOOP.OLD)
+00049226     1 FireEnableStatus         # BOOL; main module (ZOOP.OLD)
+00049227     1 GGameOver                # BOOL; main module (ZOOP.OLD)
+00049228     1 DoingLeadIn              # BOOL; main module (ZOOP.OLD)
+0004922c   300 GPalette                 # UBYTE [768]; main module (ZOOP.OLD)
+0004952c   300 APalette                 # UBYTE [768]; main module (ZOOP.OLD)
+0004982c   300 WPalette                 # UBYTE [768]; main module (ZOOP.OLD)
+00049b2c   300 TPalette                 # UBYTE [768]; main module (ZOOP.OLD)
+00049e2c     4 LineState                # DWORD; main module (ZOOP.OLD); BEING_BUILT/BUILT/WILL_KILL
+00049e30     2 Level                    # WORD; main module (ZOOP.OLD)
+00049e32     2 OldLevel                 # WORD; main module (ZOOP.OLD)
+00049e34     2 Kills                    # WORD; main module (ZOOP.OLD)
+00049e36     2 LevelBombs               # WORD; main module (ZOOP.OLD)
+00049e38     2 EnemyLeadIn              # WORD; main module (ZOOP.OLD)
+00049e3a     2 GameMode                 # WORD; main module (ZOOP.OLD); CONTINUE/LEVELPLAY/MULTI
+00049e3c     4 TotalKills               # UDWORD; main module (ZOOP.OLD)
+00049e40     4 GBKills                  # UDWORD; main module (ZOOP.OLD)
+00049e44     1 WhichBombs               # UBYTE; main module (ZOOP.OLD); BM1|BM2|BM3
+00049e45     1 DoBeam                   # BOOL; main module (ZOOP.OLD)
+00049e46     1 Strobe                   # BOOL; main module (ZOOP.OLD)
+00049e47     1 StrobeVal1               # BYTE; main module (ZOOP.OLD)
+00049e48     1 StrobeVal2               # BYTE; main module (ZOOP.OLD)
+00049e49     1 StrobeColor1             # BYTE; main module (ZOOP.OLD)
+00049e4a     1 StrobeColor2             # BYTE; main module (ZOOP.OLD)
+00049e4b     1 StrobeR1                 # BYTE; main module (ZOOP.OLD)
+00049e4c     1 StrobeR2                 # BYTE; main module (ZOOP.OLD)
+00049e4d     1 StrobeG1                 # BYTE; main module (ZOOP.OLD)
+00049e4e     1 StrobeG2                 # BYTE; main module (ZOOP.OLD)
+00049e4f     1 StrobeB1                 # BYTE; main module (ZOOP.OLD)
+00049e50     1 StrobeB2                 # BYTE; main module (ZOOP.OLD)
+00049e52     2 StrobeSound              # WORD; main module (ZOOP.OLD)
+00049e54     1 Bomb2Sound               # BOOL; main module (ZOOP.OLD)
+00049e56     2 DetailLevel              # UWORD; main module (ZOOP.OLD)
+00049e58     2 NEWxpos                  # WORD; main module (ZOOP.OLD)
+00049e5a     2 NEWypos                  # WORD; main module (ZOOP.OLD)
+00049e5c     2 NEWrquad                 # WORD; main module (ZOOP.OLD)
+00049e5e     2 NEWquadline              # WORD; main module (ZOOP.OLD)
+00049e60     2 NEWrcolor                # WORD; main module (ZOOP.OLD)
+00049e62     2 NEWspr                   # WORD; main module (ZOOP.OLD)
+00049e64     2 MOVquadline              # WORD; main module (ZOOP.OLD)
+00049e66     2 MOVmx                    # WORD; main module (ZOOP.OLD)
+00049e68     2 MOVmy                    # WORD; main module (ZOOP.OLD)
+00049e6a     2 MOVcx                    # WORD; main module (ZOOP.OLD)
+00049e6c     2 MOVcy                    # WORD; main module (ZOOP.OLD)
+00049e6e     2 MOVanm                   # WORD; main module (ZOOP.OLD)
+00049e70     2 AppearCount              # WORD; main module (ZOOP.OLD)
+00049e72     2 HoldBack                 # WORD; main module (ZOOP.OLD)
+00049e74     2 HoldLine                 # WORD; main module (ZOOP.OLD)
+00049e78  fbe0 MAPUpdate                # TUPDATE [MAPSIZE+MAPWIDTH]; main module (ZOOP.OLD)
+00059a58 4b000 buf1                     # UBYTE [307200]; main module (ZOOP.OLD); graphic update buffer
+000a4a58 4b000 buf2                     # UBYTE [307200]; main module (ZOOP.OLD); background buffer
+000efa58 4b000 buf3                     # UBYTE [307200]; main module (ZOOP.OLD); transition buffer
+0013aa58     a bankstart                # UWORD [5]; main module (ZOOP.OLD)
+0013aa64   780 Yoffset                  # UDWORD [480]; main module (ZOOP.OLD)
+0013b1e4    78 Moffset                  # UDWORD [MAPHEIGHT]; main module (ZOOP.OLD)
+0013b25c    60 Svga                     # SVGA; main module (ZOOP.OLD)
+0013b2bc     1 NET_Installed            # BOOL; main module (ZOOP.OLD)
+0013b2c0     4 NET_Game                 # DWORD; main module (ZOOP.OLD)
+0013b2c4    14 NET_Name_Letter          # BYTE [20]; main module (ZOOP.OLD)
+0013b2d8    50 NET_Name_Sprite          # DWORD [20]; main module (ZOOP.OLD)
+0013b328    50 NET_Name_Posx            # DWORD [20]; main module (ZOOP.OLD)
+0013b378     1 NET_Logged_In            # BOOL; main module (ZOOP.OLD)
+0013b37c     4 EVENT_AddBlock           # DWORD; main module (ZOOP.OLD)
+0013b380     4 BlockAddAmount           # DWORD; main module (ZOOP.OLD)
+0013b384     4 BlockAddColor            # DWORD; main module (ZOOP.OLD)
+0013b388     4 EVENT_Bonus              # DWORD; main module (ZOOP.OLD)
+0013b38c     4 EVENT_BlowUp             # DWORD; main module (ZOOP.OLD)
+0013b390     4 EVENT_SpeedUp            # DWORD; main module (ZOOP.OLD)
+0013b394     4 SpeedUpDuration          # DWORD; main module (ZOOP.OLD)
+0013b398     4 OldSpeed                 # DWORD; main module (ZOOP.OLD)
+0013b39c     1 EVENT_AddTarget          # BOOL; main module (ZOOP.OLD)
+0013b39d     1 EVENT_Pause              # BOOL; main module (ZOOP.OLD)
+0013b3a0     4 NETSEQUENCE              # DWORD; main module (ZOOP.OLD)
+0013b3a4     4 NETSEQUENCECOUNT         # DWORD; main module (ZOOP.OLD)
+0013b3a8     4 NETTARGETTYPE            # DWORD; main module (ZOOP.OLD)
+0013b3ac     2 Difficulty               # UWORD; main module (ZOOP.OLD)
+0013b3ae     2 LastDifficulty           # UWORD; main module (ZOOP.OLD)
+0013b3b0     2 LastLevel                # WORD; main module (ZOOP.OLD)
+0013b3b4     c MemFree                  # BYTE [12]; main module (ZOOP.OLD); char arrays are 4-aligned by Watcom 10 (2 bytes alignment before)
+0013b3c0     4 TimerCount               # volatile UDWORD; main module (ZOOP.OLD)
+0013b3c4     4 GameTimer                # HTIMER; main module (ZOOP.OLD)
+0013b3c8     4 CurrentTime              # UDWORD; main module (ZOOP.OLD); clock_t in ZOOP.OLD (Watcom: unsigned long)
+0013b3cc     4 PauseTime                # UDWORD; main module (ZOOP.OLD); clock_t in ZOOP.OLD (Watcom: unsigned long)
+0013b3d0     4 GameTick                 # UDWORD; main module (ZOOP.OLD)
+0013b3d4     4 GameClock                # UDWORD; main module (ZOOP.OLD)
+0013b3d8   190 g_13b3d8                 # WORD [NUMSPRITES]; main module (ZOOP.OLD); new; WORD per sprite, used only by 0x1522c; size from next global (guess)
+0013b568     4 MidSprite                # DWORD; main module (ZOOP.OLD)
+0013b56c     4 JoyLastDir               # DWORD; main module (ZOOP.OLD); no reference in the shipped code; placed by ZOOP.OLD order
+0013b570     4 JoyLastMov               # DWORD; main module (ZOOP.OLD)
+0013b574   e00 CircA                    # UDWORD [448*2]; main module (ZOOP.OLD); LoseSequence uses it as WORD tables
+0013c374     1 CheckUV                  # BOOL; main module (ZOOP.OLD)
+0013c3ac     2 g_13c3ac                 # UWORD; front end / lobby module; 0x1f5c8, 0x21104
+0013c3ae     2 g_13c3ae                 # UWORD; front end / lobby module; 0x1f5c8, 0x20dcc
+0013c3b0    12 g_13c3b0                 # UWORD [9]; front end / lobby module; size to next symbol (guess)
+0013c3c2    10 g_13c3c2                 # UWORD [8]; front end / lobby module; size to next symbol (guess)
+0013c3d4     2 g_13c3d4                 # WORD; front end / lobby module; signed (read via dword+sar)
+0013c3d8   300 g_13c3d8                 # UBYTE [768]; front end / lobby module; palette (0x1e5e4)
+0013c6d8   300 g_13c6d8                 # UBYTE [768]; front end / lobby module; palette
+0013c9d8   300 g_13c9d8                 # UBYTE [768]; front end / lobby module; palette
+0013ccd8     4 g_13ccd8                 # DWORD; front end / lobby module
+0013ccdc    8c g_13ccdc                 # HISCORE [5]; front end / lobby module; high score table (0x21730 fills defaults ".....", "0:00:00")
+0013cdf0    88 g_13cdf0                 # UBYTE [17][8]; front end / lobby module; 17 entries of 8 bytes: bytes +0..+3, DWORD +4 (0x1e5e4)
+0013ce78   300 g_13ce78                 # UBYTE [768]; front end / lobby module; working palette (0x1e5e4 copies g_13c3d8 here)
+0013d178     4 g_13d178                 # UBYTE *; front end / lobby module; palette pointer
+0013d17c     4 g_13d17c                 # UBYTE *; front end / lobby module; palette pointer
+0013d180     4 g_13d180                 # UBYTE *; front end / lobby module; palette pointer
+0013d184    80 g_13d184                 # DWORD [8][4]; front end / lobby module; 0x1f06c/0x1f23c/0x1f358
+0013d204     c ConfigBuf                # ZOOPCONFIG; front end / lobby module; descriptive; zoop.set file image (ReadConfig 0x20988)
+0013d210    10 g_13d210                 # DWORD [4]; front end / lobby module; 0x22dc4 (player ranking)
+0013d220    10 g_13d220                 # DWORD [4]; front end / lobby module; 0x22dc4, 0x22ec4, 0x230ac
+0013d230    24 g_13d230                 # BYTE [36]; front end / lobby module; text buffer (0x22ec4); size to next symbol
+0013d254     4 g_13d254                 # DWORD; front end / lobby module; net lobby
+0013d29c     4 NET_Player_Type          # DWORD; network library; NET_GAME_PLAYER (4) or another type
+0013d2a0     c NET_Player_Name          # BYTE [12]; network library; size to next field
+0013d2ac     2 NET_Player_Level         # UWORD; network library
+0013d2ae     2 NET_Player_Springs       # UWORD; network library
+0013d2b0     2 NET_Player_Blocks        # UWORD; network library
+0013d2b2     2 NET_Player_Wins          # UWORD; network library
+0013d2b4     4 NET_Player_Score         # UDWORD; network library
+0013d2b8     4 NET_Player_Count         # DWORD; network library; decremented by tfunc while >0
+0013d2c4     1 NET_Player_Event         # UBYTE; network library; set with NET_Player_Value when NETCheckEvent() is TRUE
+0013d2c8     4 NET_Player_Value         # DWORD; network library
+0013d4fc    80 KEY                      # UBYTE [128]; keyboard driver; key down flags by scan code (KEYSetup clears 128)
