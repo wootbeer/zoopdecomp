@@ -1,0 +1,462 @@
+/*
+ * SDL2 platform layer. See plat.h.
+ */
+#include "plat.h"
+#include "ail.h"
+#include <SDL.h>
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <dirent.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+uint8_t plat_vram[5 * 65536];
+uint8_t plat_dac[768];
+volatile uint8_t plat_keys[128];
+
+static SDL_Window *window;
+static SDL_Renderer *renderer;
+static SDL_Texture *texture;
+static SDL_AudioDeviceID audio;
+static SDL_Thread *timer_thread;
+static volatile int timer_run;
+static SDL_GameController *pad;
+static uint32_t rgb[256];
+static int rgb_dirty = 1;
+static int quit;
+static char game_dir[1024];
+static uint64_t last_present;
+
+static uint8_t keyq[64];
+static int keyq_head, keyq_tail;
+
+/* ------------------------------------------------------------------ */
+/* Game folder and files                                               */
+
+static int is_dir(const char *p)
+{
+#ifdef _WIN32
+	DWORD a = GetFileAttributesA(p);
+	return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+#else
+	struct stat st;
+	return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+/* Finds `name` in folder `dir` ignoring case; writes the real path to out. */
+static int find_ci(const char *dir, const char *name, char *out, size_t outsz)
+{
+#ifdef _WIN32
+	snprintf(out, outsz, "%s\\%s", dir, name);
+	return GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES;
+#else
+	DIR *d;
+	struct dirent *e;
+	snprintf(out, outsz, "%s/%s", dir, name);
+	if (access(out, F_OK) == 0) return 1;
+	d = opendir(dir);
+	if (!d) return 0;
+	while ((e = readdir(d)) != NULL) {
+		if (!strcasecmp(e->d_name, name)) {
+			snprintf(out, outsz, "%s/%s", dir, e->d_name);
+			closedir(d);
+			return 1;
+		}
+	}
+	closedir(d);
+	return 0;
+#endif
+}
+
+/* "gfx\\zoop.out" -> real path under the game folder. Returns 0 if missing,
+   with out set to where a new file would go. */
+static int game_path(const char *name, char *out, size_t outsz)
+{
+	char dir[1024], part[256];
+	const char *p = name;
+	snprintf(dir, sizeof dir, "%s", game_dir);
+	for (;;) {
+		size_t n = strcspn(p, "\\/");
+		if (n >= sizeof part) n = sizeof part - 1;
+		memcpy(part, p, n);
+		part[n] = 0;
+		if (p[n] == 0) {
+			if (find_ci(dir, part, out, outsz)) return 1;
+			snprintf(out, outsz, "%s/%s", dir, part);
+			return 0;
+		}
+		if (!find_ci(dir, part, out, outsz)) {
+			snprintf(out, outsz, "%s/%s", dir, part);
+			return 0;
+		}
+		snprintf(dir, sizeof dir, "%s", out);
+		p += n + 1;
+	}
+}
+
+FILE *plat_fopen(const char *name, const char *mode)
+{
+	char path[1024];
+	int found = game_path(name, path, sizeof path);
+	if (!found && mode[0] == 'r') return NULL;
+	return fopen(path, mode);
+}
+
+const char *plat_game_dir(void)
+{
+	return game_dir;
+}
+
+void *plat_load_file(const char *name, long *size)
+{
+	FILE *f = plat_fopen(name, "rb");
+	void *buf;
+	if (!f) return NULL;
+	fseek(f, 0, SEEK_END);
+	*size = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	buf = malloc(*size > 0 ? *size : 1);
+	if (buf && fread(buf, 1, *size, f) != (size_t)*size) { free(buf); buf = NULL; }
+	fclose(f);
+	return buf;
+}
+
+static int has_game(const char *dir)
+{
+	char p[1024];
+	return is_dir(dir) && find_ci(dir, "GFX", p, sizeof p) && find_ci(p, "ZOOP.OUT", p, sizeof p);
+}
+
+static int pick_game_dir(int argc, char **argv)
+{
+	const char *env = getenv("ZOOP_DATA");
+	char *base = SDL_GetBasePath();
+	char cand[1024];
+	int i, ok = 0;
+	if (argc > 1 && argv[1][0] != '-' && has_game(argv[1])) {
+		snprintf(game_dir, sizeof game_dir, "%s", argv[1]);
+		ok = 1;
+	} else if (env && has_game(env)) {
+		snprintf(game_dir, sizeof game_dir, "%s", env);
+		ok = 1;
+	} else if (has_game(".")) {
+		snprintf(game_dir, sizeof game_dir, ".");
+		ok = 1;
+	} else if (base) {
+		const char *tries[] = { "%s", "%sZoop95", "%s../Zoop95", "%sZoop", "%s../Zoop" };
+		for (i = 0; i < 5 && !ok; i++) {
+			snprintf(cand, sizeof cand, tries[i], base);
+			if (has_game(cand)) { snprintf(game_dir, sizeof game_dir, "%s", cand); ok = 1; }
+		}
+	}
+	SDL_free(base);
+	return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sound and timer                                                     */
+
+static void SDLCALL audio_cb(void *user, Uint8 *stream, int len)
+{
+	(void)user;
+	AIL_port_render((int16_t *)stream, len / 4);
+}
+
+void plat_audio_lock(void)
+{
+	if (audio) SDL_LockAudioDevice(audio);
+}
+
+void plat_audio_unlock(void)
+{
+	if (audio) SDL_UnlockAudioDevice(audio);
+}
+
+uint64_t plat_ticks_us(void)
+{
+	static uint64_t freq;
+	if (!freq) freq = SDL_GetPerformanceFrequency();
+	return (uint64_t)((double)SDL_GetPerformanceCounter() * 1000000.0 / (double)freq);
+}
+
+void plat_sleep_ms(int ms)
+{
+	SDL_Delay(ms);
+}
+
+/* The game's timer interrupt: AIL timers (the game's 60 Hz tick) run here */
+static int SDLCALL timer_main(void *arg)
+{
+	(void)arg;
+	while (timer_run) {
+		AIL_port_service_timers(plat_ticks_us());
+		SDL_Delay(1);
+	}
+	return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Input                                                               */
+
+/* SDL scancode -> DOS set 1 scan code (0x80 bit: the extended keys keep
+   their base code, which is what a DOS keyboard handler saw after E0) */
+static int dos_scancode(SDL_Scancode s)
+{
+	switch (s) {
+	case SDL_SCANCODE_ESCAPE: return 0x01;
+	case SDL_SCANCODE_1: return 0x02; case SDL_SCANCODE_2: return 0x03;
+	case SDL_SCANCODE_3: return 0x04; case SDL_SCANCODE_4: return 0x05;
+	case SDL_SCANCODE_5: return 0x06; case SDL_SCANCODE_6: return 0x07;
+	case SDL_SCANCODE_7: return 0x08; case SDL_SCANCODE_8: return 0x09;
+	case SDL_SCANCODE_9: return 0x0a; case SDL_SCANCODE_0: return 0x0b;
+	case SDL_SCANCODE_MINUS: return 0x0c; case SDL_SCANCODE_EQUALS: return 0x0d;
+	case SDL_SCANCODE_BACKSPACE: return 0x0e; case SDL_SCANCODE_TAB: return 0x0f;
+	case SDL_SCANCODE_Q: return 0x10; case SDL_SCANCODE_W: return 0x11;
+	case SDL_SCANCODE_E: return 0x12; case SDL_SCANCODE_R: return 0x13;
+	case SDL_SCANCODE_T: return 0x14; case SDL_SCANCODE_Y: return 0x15;
+	case SDL_SCANCODE_U: return 0x16; case SDL_SCANCODE_I: return 0x17;
+	case SDL_SCANCODE_O: return 0x18; case SDL_SCANCODE_P: return 0x19;
+	case SDL_SCANCODE_LEFTBRACKET: return 0x1a; case SDL_SCANCODE_RIGHTBRACKET: return 0x1b;
+	case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: return 0x1c;
+	case SDL_SCANCODE_LCTRL: case SDL_SCANCODE_RCTRL: return 0x1d;
+	case SDL_SCANCODE_A: return 0x1e; case SDL_SCANCODE_S: return 0x1f;
+	case SDL_SCANCODE_D: return 0x20; case SDL_SCANCODE_F: return 0x21;
+	case SDL_SCANCODE_G: return 0x22; case SDL_SCANCODE_H: return 0x23;
+	case SDL_SCANCODE_J: return 0x24; case SDL_SCANCODE_K: return 0x25;
+	case SDL_SCANCODE_L: return 0x26; case SDL_SCANCODE_SEMICOLON: return 0x27;
+	case SDL_SCANCODE_APOSTROPHE: return 0x28; case SDL_SCANCODE_GRAVE: return 0x29;
+	case SDL_SCANCODE_LSHIFT: return 0x2a; case SDL_SCANCODE_BACKSLASH: return 0x2b;
+	case SDL_SCANCODE_Z: return 0x2c; case SDL_SCANCODE_X: return 0x2d;
+	case SDL_SCANCODE_C: return 0x2e; case SDL_SCANCODE_V: return 0x2f;
+	case SDL_SCANCODE_B: return 0x30; case SDL_SCANCODE_N: return 0x31;
+	case SDL_SCANCODE_M: return 0x32; case SDL_SCANCODE_COMMA: return 0x33;
+	case SDL_SCANCODE_PERIOD: return 0x34; case SDL_SCANCODE_SLASH: case SDL_SCANCODE_KP_DIVIDE: return 0x35;
+	case SDL_SCANCODE_RSHIFT: return 0x36; case SDL_SCANCODE_KP_MULTIPLY: return 0x37;
+	case SDL_SCANCODE_LALT: case SDL_SCANCODE_RALT: return 0x38;
+	case SDL_SCANCODE_SPACE: return 0x39; case SDL_SCANCODE_CAPSLOCK: return 0x3a;
+	case SDL_SCANCODE_F1: return 0x3b; case SDL_SCANCODE_F2: return 0x3c;
+	case SDL_SCANCODE_F3: return 0x3d; case SDL_SCANCODE_F4: return 0x3e;
+	case SDL_SCANCODE_F5: return 0x3f; case SDL_SCANCODE_F6: return 0x40;
+	case SDL_SCANCODE_F7: return 0x41; case SDL_SCANCODE_F8: return 0x42;
+	case SDL_SCANCODE_F9: return 0x43; case SDL_SCANCODE_F10: return 0x44;
+	case SDL_SCANCODE_NUMLOCKCLEAR: return 0x45; case SDL_SCANCODE_SCROLLLOCK: return 0x46;
+	case SDL_SCANCODE_KP_7: case SDL_SCANCODE_HOME: return 0x47;
+	case SDL_SCANCODE_KP_8: case SDL_SCANCODE_UP: return 0x48;
+	case SDL_SCANCODE_KP_9: case SDL_SCANCODE_PAGEUP: return 0x49;
+	case SDL_SCANCODE_KP_MINUS: return 0x4a;
+	case SDL_SCANCODE_KP_4: case SDL_SCANCODE_LEFT: return 0x4b;
+	case SDL_SCANCODE_KP_5: return 0x4c;
+	case SDL_SCANCODE_KP_6: case SDL_SCANCODE_RIGHT: return 0x4d;
+	case SDL_SCANCODE_KP_PLUS: return 0x4e;
+	case SDL_SCANCODE_KP_1: case SDL_SCANCODE_END: return 0x4f;
+	case SDL_SCANCODE_KP_2: case SDL_SCANCODE_DOWN: return 0x50;
+	case SDL_SCANCODE_KP_3: case SDL_SCANCODE_PAGEDOWN: return 0x51;
+	case SDL_SCANCODE_KP_0: case SDL_SCANCODE_INSERT: return 0x52;
+	case SDL_SCANCODE_KP_PERIOD: case SDL_SCANCODE_DELETE: return 0x53;
+	case SDL_SCANCODE_F11: return 0x57; case SDL_SCANCODE_F12: return 0x58;
+	default: return 0;
+	}
+}
+
+int plat_key_get(void)
+{
+	int k;
+	if (keyq_head == keyq_tail) return -1;
+	k = keyq[keyq_tail];
+	keyq_tail = (keyq_tail + 1) % 64;
+	return k;
+}
+
+void plat_key_clear(void)
+{
+	keyq_head = keyq_tail = 0;
+}
+
+static void key_event(int code, int down)
+{
+	if (!code) return;
+	plat_keys[code] = (uint8_t)down;
+	if (down && (keyq_head + 1) % 64 != keyq_tail) {
+		keyq[keyq_head] = (uint8_t)code;
+		keyq_head = (keyq_head + 1) % 64;
+	}
+}
+
+static void toggle_fullscreen(void)
+{
+	Uint32 f = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+	SDL_SetWindowFullscreen(window, f ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+	SDL_ShowCursor(f ? SDL_ENABLE : SDL_DISABLE);
+}
+
+void plat_pump(void)
+{
+	SDL_Event e;
+	while (SDL_PollEvent(&e)) {
+		switch (e.type) {
+		case SDL_QUIT:
+			quit = 1;
+			break;
+		case SDL_KEYDOWN:
+			if ((e.key.keysym.scancode == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT)) ||
+			    e.key.keysym.scancode == SDL_SCANCODE_F11) {
+				if (!e.key.repeat) toggle_fullscreen();
+				break;
+			}
+			if (!e.key.repeat) key_event(dos_scancode(e.key.keysym.scancode), 1);
+			break;
+		case SDL_KEYUP:
+			key_event(dos_scancode(e.key.keysym.scancode), 0);
+			break;
+		case SDL_CONTROLLERDEVICEADDED:
+			if (!pad) pad = SDL_GameControllerOpen(e.cdevice.which);
+			break;
+		case SDL_CONTROLLERDEVICEREMOVED:
+			if (pad && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
+				SDL_GameControllerClose(pad);
+				pad = NULL;
+			}
+			break;
+		}
+	}
+}
+
+void plat_mouse(int *x, int *y, int *buttons)
+{
+	int wx, wy;
+	float lx, ly;
+	Uint32 b = SDL_GetMouseState(&wx, &wy);
+	SDL_RenderWindowToLogical(renderer, wx, wy, &lx, &ly);
+	*x = lx < 0 ? 0 : lx >= SCREEN_W ? SCREEN_W - 1 : (int)lx;
+	*y = ly < 0 ? 0 : ly >= SCREEN_H ? SCREEN_H - 1 : (int)ly;
+	*buttons = (b & SDL_BUTTON_LMASK ? 1 : 0) | (b & SDL_BUTTON_RMASK ? 2 : 0);
+}
+
+void plat_joystick(int *x, int *y, int *buttons, int *present)
+{
+	int ax, ay;
+	*present = pad != NULL;
+	*x = *y = *buttons = 0;
+	if (!pad) return;
+	ax = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX);
+	ay = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
+	if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) ax = -32768;
+	if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) ax = 32767;
+	if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP)) ay = -32768;
+	if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) ay = 32767;
+	*x = ax / 256;
+	*y = ay / 256;
+	*buttons = (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) ? 1 : 0) |
+	           (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) ? 2 : 0);
+}
+
+int plat_quit_requested(void)
+{
+	return quit;
+}
+
+/* ------------------------------------------------------------------ */
+/* Screen                                                              */
+
+void plat_dac_changed(void)
+{
+	rgb_dirty = 1;
+}
+
+void plat_present(void)
+{
+	uint64_t now = plat_ticks_us();
+	void *pixels;
+	int pitch, x, y;
+	plat_pump();
+	/* the game calls this from its wait loops; no more often than 120 times a second */
+	if (now - last_present < 8000) {
+		SDL_Delay(1);
+		return;
+	}
+	last_present = now;
+	if (rgb_dirty) {
+		int i;
+		for (i = 0; i < 256; i++) {
+			uint32_t r = plat_dac[i * 3] & 63, g = plat_dac[i * 3 + 1] & 63, b = plat_dac[i * 3 + 2] & 63;
+			rgb[i] = 0xff000000u | (r << 18 | (r >> 4) << 16) | (g << 10 | (g >> 4) << 8) | (b << 2 | b >> 4);
+		}
+		rgb_dirty = 0;
+	}
+	if (SDL_LockTexture(texture, NULL, &pixels, &pitch) == 0) {
+		for (y = 0; y < SCREEN_H; y++) {
+			uint32_t *d = (uint32_t *)((uint8_t *)pixels + y * pitch);
+			const uint8_t *s = plat_vram + y * SCREEN_W;
+			for (x = 0; x < SCREEN_W; x++) d[x] = rgb[s[x]];
+		}
+		SDL_UnlockTexture(texture);
+	}
+	SDL_RenderClear(renderer);
+	SDL_RenderCopy(renderer, texture, NULL, NULL);
+	SDL_RenderPresent(renderer);
+}
+
+/* ------------------------------------------------------------------ */
+
+int plat_init(int argc, char **argv)
+{
+	SDL_AudioSpec want, have;
+	int fullscreen = 0, i;
+
+	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
+		fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+		return 0;
+	}
+	if (!pick_game_dir(argc, argv)) {
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Zoop",
+			"The Zoop game files were not found.\n\n"
+			"Put the GFX and SFX folders (and SAMPLE.OPL / SAMPLE.AD) from your copy of Zoop "
+			"next to the program, in a Zoop95 folder next to it, or give the folder on the command line.", NULL);
+		return 0;
+	}
+	for (i = 1; i < argc; i++)
+		if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
+	if (getenv("SteamDeck")) fullscreen = 1;
+
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+	window = SDL_CreateWindow("Zoop", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SCREEN_W * 2, SCREEN_H * 2,
+		SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+	if (!window) return 0;
+	renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+	if (!renderer) renderer = SDL_CreateRenderer(window, -1, 0);
+	if (!renderer) return 0;
+	SDL_RenderSetLogicalSize(renderer, SCREEN_W, SCREEN_H);
+	texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
+	if (fullscreen) SDL_ShowCursor(SDL_DISABLE);
+
+	SDL_zero(want);
+	want.freq = AIL_PORT_RATE;
+	want.format = AUDIO_S16SYS;
+	want.channels = 2;
+	want.samples = 1024;
+	want.callback = audio_cb;
+	audio = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+	if (audio) SDL_PauseAudioDevice(audio, 0);
+
+	timer_run = 1;
+	timer_thread = SDL_CreateThread(timer_main, "timer", NULL);
+	return 1;
+}
+
+void plat_shutdown(void)
+{
+	timer_run = 0;
+	if (timer_thread) SDL_WaitThread(timer_thread, NULL);
+	if (audio) SDL_CloseAudioDevice(audio);
+	audio = 0;
+	if (pad) SDL_GameControllerClose(pad);
+	SDL_Quit();
+}
