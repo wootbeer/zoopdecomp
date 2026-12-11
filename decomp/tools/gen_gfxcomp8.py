@@ -11,7 +11,7 @@ file (table, the two blit routines) is written out here.  gfxcomp8.asm is the
 source; rerun this only to recreate it.
 
 Check: wasm -fo=g8.o gfxcomp8.asm, then compare with the exe (see
-gfxcomp8.notes.md, "Checking the bytes").
+notes/gfxcomp8.md, "Checking the bytes").
 """
 import os, struct, sys
 
@@ -50,7 +50,7 @@ def handler_lines(md, code, addr):
 
 
 def main():
-    exe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, '..', '..', 'GLOAD.EXE')
+    exe = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('ZOOP_EXE', os.path.join(here, '..', 'GLOAD.EXE'))
     le = LE(exe)
     obj = le.objects[0]
     mem = bytes(obj['data'])
@@ -81,7 +81,7 @@ HEADER = r"""; gfxcomp8.asm -- 32x32 compressed sprite blitter for 640 byte wide
 ; Generated once by gen_gfxcomp8.py from GLOAD.EXE 0x1b988-0x1e5a4; assembles
 ; with Open Watcom wasm to the original bytes (relocations aside).
 ;
-; Image format (see gfxcomp8.notes.md):
+; Image format (see notes/gfxcomp8.md):
 ;   +0   32 x UWORD  offset of each row's data from +64 (not used here)
 ;   +64  32 rows, each 4 groups of 8 pixels: one mask byte (bit 7 = leftmost
 ;        pixel, 1 = opaque) followed by one byte per set bit, left to right.

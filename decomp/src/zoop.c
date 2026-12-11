@@ -75,7 +75,7 @@ void WaitTimer(void)
 {
     UDWORD t=TimerCount;
 
-    while(TimerCount == t);         // PORT: busy-wait on TimerCount
+    while(TimerCount == t) PORT_IDLE();         // PORT: busy-wait on TimerCount
 }
 
 //===========================================================================
@@ -386,7 +386,7 @@ void Copy2Svga(UBYTE *buf)
     WaitTimer();
     for(i=0;i<5;i++) {
         SvgaSetBank(&Svga, i);
-        memcpy((BYTE *) 0xa0000,(BYTE *) buf+(i*65536),65536);  // PORT: VESA bank window
+        memcpy(VGA_WINDOW,(BYTE *) buf+(i*65536),65536);  // PORT: VESA bank window
         }
 }
 
@@ -400,12 +400,12 @@ void Copy2SvgaArea(UBYTE *buf)
     WaitTimer();
     for(i=0;i<4;i++) {
         SvgaSetBank(&Svga, i);
-        memcpy((BYTE *) 0xa0000,(BYTE *) buf+(i*65536),65536);  // PORT: VESA bank window
+        memcpy(VGA_WINDOW,(BYTE *) buf+(i*65536),65536);  // PORT: VESA bank window
         }
     //Svga.SetBank(5);
-    //memcpy((BYTE *) 0xa0000,(BYTE *) buf+(5*65536),20480);
+    //memcpy(VGA_WINDOW,(BYTE *) buf+(5*65536),20480);
     SvgaSetBank(&Svga, 4);
-    memcpy((BYTE *) 0xa0000,(BYTE *) buf+(4*65536),24576);      // PORT: VESA bank window
+    memcpy(VGA_WINDOW,(BYTE *) buf+(4*65536),24576);      // PORT: VESA bank window
 }
 
 //---------------------------------------------------------------------------
@@ -447,8 +447,8 @@ void MAPUpdateSetup(void)
             m->lines1=16-m->lines2;
 
             // PORT: start1/start2 point into the 0xa0000 VESA bank window
-            m->start1=(UBYTE *) 0xa0000+(((y*640)+x)&0x0000ffff);
-            m->start2=(UBYTE *) 0xa0000+((((y+m->lines1)*640)+x)&0x0000ffff);
+            m->start1=VGA_WINDOW+(((y*640)+x)&0x0000ffff);
+            m->start2=VGA_WINDOW+((((y+m->lines1)*640)+x)&0x0000ffff);
             m->phase=0;
             m->buftop1=(UBYTE *) buf1+((y*640)+x);
             m->bufbot1=(UBYTE *) buf1+(((y+m->lines1)*640)+x);
@@ -2426,7 +2426,7 @@ void Event_Pause()
 	GRAPHICUpdate();
   	GRAPHICUpdate();
 	// PORT: busy-waits on the keyboard (KEY[]) and TimerCount (WaitTimer)
-  	while(CheckPause()==TRUE);
+  	while(CheckPause()==TRUE) PORT_IDLE();
 
   	while(CheckPause()!=TRUE) {
 		WaitTimer();
@@ -5602,15 +5602,15 @@ void LoseSequence(void)
 			WaitTimer();
 			NET_Update();
 			if(KEY[K_ESC]) {
-				while(KEY[K_ESC]);
+				while(KEY[K_ESC]) PORT_IDLE();
 				break;
 				}
 			if(KEY[K_FIRE]) {
-				while(KEY[K_FIRE]);
+				while(KEY[K_FIRE]) PORT_IDLE();
 				break;
 				}
 			if(KEY[K_RETURN]) {
-				while(KEY[K_RETURN]);
+				while(KEY[K_RETURN]) PORT_IDLE();
 				break;
 				}
 			}
@@ -5619,15 +5619,15 @@ void LoseSequence(void)
 		for(i=0;i<120;i++) {
 			WaitTimer();
 			if(KEY[K_ESC]) {
-				while(KEY[K_ESC]);
+				while(KEY[K_ESC]) PORT_IDLE();
 				break;
 				}
 			if(KEY[K_FIRE]) {
-				while(KEY[K_FIRE]);
+				while(KEY[K_FIRE]) PORT_IDLE();
 				break;
 				}
 			if(KEY[K_RETURN]) {
-				while(KEY[K_RETURN]);
+				while(KEY[K_RETURN]) PORT_IDLE();
 				break;
 				}
 			}
@@ -5700,15 +5700,15 @@ void WinSequence(void)
 		WaitTimer();
 		NET_Update();
 		if(KEY[K_ESC]) {
-			while(KEY[K_ESC]);
+			while(KEY[K_ESC]) PORT_IDLE();
 			break;
 			}
 		if(KEY[K_FIRE]) {
-			while(KEY[K_FIRE]);
+			while(KEY[K_FIRE]) PORT_IDLE();
 			break;
 			}
 		if(KEY[K_RETURN]) {
-			while(KEY[K_RETURN]);
+			while(KEY[K_RETURN]) PORT_IDLE();
 			break;
 			}
 		}

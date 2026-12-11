@@ -95,6 +95,14 @@ ULONG      cdecl AIL_sequence_status(HSEQUENCE seq);
 HWAVESYNTH cdecl AIL_create_wave_synthesizer(HDIGDRIVER dig, HMDIDRIVER mdi, void *wave_lib, LONG polyphony);
 void       cdecl AIL_destroy_wave_synthesizer(HWAVESYNTH ws);
 
+void       cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, LONG vol);
+void       cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, LONG vol);
+
+/* AIL DOS support library */
+void *     cdecl FILE_read(char *name, void *dest);    /* dest NULL = malloc'd */
+LONG       cdecl FILE_size(char *name);                /* -1 if missing */
+LONG       cdecl AIL_vmm_lock(void *p, ULONG size);
+
 /* --- for the platform layer --- */
 
 /* Mixes `frames` stereo frames at AIL_PORT_RATE into out. Called with the audio lock held. */

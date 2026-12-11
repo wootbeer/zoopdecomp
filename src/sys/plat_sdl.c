@@ -102,12 +102,31 @@ static int game_path(const char *name, char *out, size_t outsz)
 	}
 }
 
+/* Files the game writes (ZOOP.SET, HISCCON.DAT, HISCLEV.DAT) go to the
+   user's save folder, since the game folder may be read only. Reads look
+   there first. Everything is opened in binary mode. */
+static char save_dir[1024];
+
+static const char *save_path(const char *name, char *out, size_t outsz)
+{
+	const char *base = name + strlen(name);
+	while (base > name && base[-1] != '\\' && base[-1] != '/') base--;
+	snprintf(out, outsz, "%s%s", save_dir, base);
+	return out;
+}
+
 FILE *plat_fopen(const char *name, const char *mode)
 {
-	char path[1024];
-	int found = game_path(name, path, sizeof path);
-	if (!found && mode[0] == 'r') return NULL;
-	return fopen(path, mode);
+	char path[1024], m[8];
+	FILE *f;
+	snprintf(m, sizeof m, "%s%s", mode, strchr(mode, 'b') ? "" : "b");
+	if (save_dir[0]) {
+		if (mode[0] != 'r') return fopen(save_path(name, path, sizeof path), m);
+		f = fopen(save_path(name, path, sizeof path), m);
+		if (f) return f;
+	}
+	if (!game_path(name, path, sizeof path) && mode[0] == 'r') return NULL;
+	return fopen(path, m);
 }
 
 const char *plat_game_dir(void)
@@ -422,6 +441,13 @@ int plat_init(int argc, char **argv)
 			"next to the program, in a Zoop95 folder next to it, or give the folder on the command line.", NULL);
 		return 0;
 	}
+	{
+		char *pref = SDL_GetPrefPath("ZoopDecomp", "Zoop");
+		if (pref) {
+			snprintf(save_dir, sizeof save_dir, "%s", pref);
+			SDL_free(pref);
+		}
+	}
 	for (i = 1; i < argc; i++)
 		if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
 	if (getenv("SteamDeck")) fullscreen = 1;
@@ -459,4 +485,9 @@ void plat_shutdown(void)
 	audio = 0;
 	if (pad) SDL_GameControllerClose(pad);
 	SDL_Quit();
+}
+
+int main(int argc, char *argv[])
+{
+	return port_main(argc, argv);
 }

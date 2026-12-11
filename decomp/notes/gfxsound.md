@@ -224,4 +224,4 @@ and its data once (descriptive name AIL_core_vmm_lock); 0x24c61 advances the
 hh:mm:ss.cc counters at 0x13d264-0x13d278 used by the AIL debug log
 timestamp "[%.02u:%.02u:%.02u.%.02u]" (descriptive AIL_debug_timestamp_tick,
 called through a pointer). AIL_debug_log follows at 0x24ccd.
-All of these are in gfxsound_drv.syms for naming only.
+All of these are in syms.txt for naming only.

@@ -3,7 +3,7 @@
 ; Generated once by gen_gfxcomp8.py from GLOAD.EXE 0x1b988-0x1e5a4; assembles
 ; with Open Watcom wasm to the original bytes (relocations aside).
 ;
-; Image format (see gfxcomp8.notes.md):
+; Image format (see notes/gfxcomp8.md):
 ;   +0   32 x UWORD  offset of each row's data from +64 (not used here)
 ;   +64  32 rows, each 4 groups of 8 pixels: one mask byte (bit 7 = leftmost
 ;        pixel, 1 = opaque) followed by one byte per set bit, left to right.

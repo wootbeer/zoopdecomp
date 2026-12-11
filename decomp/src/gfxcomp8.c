@@ -7,7 +7,7 @@
  * A compressed 32x32 image is 32 UWORD row offsets (not needed to draw the
  * whole sprite) followed by 32 rows of 4 groups; each group is a mask byte,
  * bit 7 = leftmost of its 8 pixels, 1 = opaque, then one colour byte per set
- * bit, left to right. Details in gfxcomp8.notes.md.
+ * bit, left to right. Details in notes/gfxcomp8.md.
  */
 
 #define COMP8_SIZE      32          // sprites are always 32x32

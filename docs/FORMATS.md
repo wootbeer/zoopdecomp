@@ -21,9 +21,11 @@ Layout of the code object:
 | 0x10d08 | 0x1b988 | Main module. An older copy of its source is on the CD as ZOOP.OLD |
 | 0x1b988 | 0x1e5b0 | Sprite blitter (gfxcomp8), assembly: 256 run handlers, their jump table, BlitComp8Sprite32x32 and BlitComp8SSprite32x32 |
 | 0x1e5b0 | 0x23a13 | Front end: title screens, audio setup, options, keys, players, high scores, network lobby |
-| 0x23a13 | 0x24ccd | SVGA and UniVBE library (UVBELib) |
-| 0x24ccd | 0x35000 | Miles Audio Interface Library 3.03 |
-| 0x35000 | end | Watcom C run-time |
+| 0x23a13 | 0x24ccd | AIL DOS support (FILE_read, AIL_vmm_lock; 0x23a1b-0x2433c) and Watcom stdio |
+| 0x24ccd | 0x2a090 | Miles Audio Interface Library 3.03 (with parts of the Watcom C run-time) |
+| 0x2a090 | 0x2ab87 | IPX network library (node table at 0x13d2d0, 60 bytes a node) |
+| 0x2ab87 | 0x2ae81 | Joystick driver (JOYTime, JOYRead) |
+| 0x2ae81 | 0x3e64d | Watcom C run-time, Svga driver (0x2b0f0-0x2b7d8), keyboard handler (0x2ba44), UniVBE (0x2bf4c) |
 
 ZOOP.OLD
 --------

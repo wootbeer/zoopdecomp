@@ -4,35 +4,18 @@
  * pcx.cpp, gfx (ZOOP.OUT loader) and sound.cpp: code 0x10000-0x10d08.
  * The C++ methods take the object first (Watcom passes `this` in EAX).
  * The libraries in 0x23a13-0x24ccd (AIL DOS helpers, Watcom stdio) are not
- * decompiled: see gfxsound_drv.notes.md.
+ * decompiled: see notes/gfxsound.md.
  */
 
-/* --- not in zoop.h yet --- */
-
-// AIL_set_preference() numbers (ail.h, AIL 3.03)
-#define DIG_HARDWARE_SAMPLE_RATE    1
-#define DIG_LATENCY                 3
-#define DIG_USE_STEREO              7
-#define MDI_SEQUENCES               12
-
-// Functions of this part that zoop.h does not declare
-void  SvgaStaticInit(void);                                     // 10010
-void  PCXImageDecode(PCXIMAGE *p, UBYTE *buf, UDWORD len);      // 1001c
-void  PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp);     // 1026c
-void  PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp);     // 1033c
-void  GFXSkip(GFX *g, DWORD n);                                 // 103ac
-BOOL  GFXFind(GFX *g, char *tag);                               // 103c4
-void  GFXReadWord(GFX *g, UWORD *w);                            // 10450
-void  GFXReadDword(GFX *g, DWORD *d);                           // 1046c
-void  GFXRead(GFX *g, void *buf, DWORD size);                   // 10488
-void  SoundStop(UWORD n);                                       // 10b4c
-void  SoundEnd(UWORD n);                                        // 10b80
-void  SoundResume(UWORD n);                                     // 10bb4
-void  MusicStop(void);                                          // 10c58
-void  MusicResume(void);                                        // 10ca0
-void  SoundVolume(DWORD music, DWORD digital);                  // 10cd0
-/* --- end not in zoop.h --- */
-
+// sound.cpp data (BSS 0x44138-0x4448b), in address order
+HMDIDRIVER SoundMdi;                    // 0x44138
+HDIGDRIVER SoundDig;                    // 0x4413c
+UWORD SoundCount;                       // 0x44140
+SOUNDENTRY SoundTable[64];              // 0x44144
+HSEQUENCE SoundSeq[16];                 // 0x44444
+BOOL SoundInstalled;                    // 0x44488
+BOOL SoundFx;                           // 0x44489
+BOOL SoundMusic;                        // 0x4448a
 
 //===========================================================================
 // Svga static constructor

@@ -8,7 +8,7 @@ Files:
 - `gfxcomp8.asm`: the source. Assembles with Open Watcom wasm to the original bytes at 0x1b988-0x1e5a4 (all 11292 bytes identical, the 512 relocations at the same places and pointing at the same targets).
 - `gen_gfxcomp8.py`: writes `gfxcomp8.asm`. The handlers follow no rule (see below), so it takes their instruction lists from GLOAD.EXE once with capstone and prints them as source with labels and comments; the table and the two routines are written out in the script. The `.asm` is the source; the script is only for recreating it.
 - `gfxcomp8.c`: portable C with the same two entry points and the same results, bugs included, for the port.
-- `gfxcomp8.syms`: the 256 handlers (`Run_<mask in binary>`), `RunTable`, and the two routines.
+- `syms.txt`: the 256 handlers (`Run_<mask in binary>`), `RunTable`, and the two routines.
 
 ## Functions
 
@@ -69,8 +69,8 @@ esi still advances by the right amount in all three, so the rest of the sprite i
 
 Bytes of the asm (scripts in the scratchpad, not part of the outputs):
 
-    python3 src/parts/gen_gfxcomp8.py > src/parts/gfxcomp8.asm
-    /opt/ow/binl64/wasm -q -fo=g8.o src/parts/gfxcomp8.asm
+    python3 tools/gen_gfxcomp8.py > src/gfxcomp8.asm
+    /opt/ow/binl64/wasm -q -fo=g8.o src/gfxcomp8.asm
     # compare OMF _TEXT with GLOAD.EXE 0x1b988-0x1e5a4, masking relocations (tools/le.py, tools/omf.py)
 
 Result: 11292/11292 bytes identical, relocation sets equal, relocated targets equal.

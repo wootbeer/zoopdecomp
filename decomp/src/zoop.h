@@ -590,6 +590,15 @@ void PalDac(DWORD index, DWORD bgr);                          // VGA DAC write, 
 // pcx.cpp / gfx (C++ methods, this first)
 BOOL  PCXImageLoad(PCXIMAGE *p, char *name, UBYTE *buf);   // 10034 PCXIMAGE::Load
 BOOL  GFXLoad(GFX *g, char *name);                         // 104a0 GFX::Load
+void  SvgaStaticInit(void);                                     // 10010
+void  PCXImageDecode(PCXIMAGE *p, UBYTE *buf, UDWORD len);      // 1001c
+void  PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp);     // 1026c
+void  PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp);     // 1033c
+void  GFXSkip(GFX *g, DWORD n);                                 // 103ac
+BOOL  GFXFind(GFX *g, char *tag);                               // 103c4
+void  GFXReadWord(GFX *g, UWORD *w);                            // 10450
+void  GFXReadDword(GFX *g, DWORD *d);                           // 1046c
+void  GFXRead(GFX *g, void *buf, DWORD size);                   // 10488
 
 // sound.cpp
 void  SoundInit(void);                          // 10840
@@ -599,6 +608,12 @@ void  SoundPlayQuiet(UWORD n);                  // 10a8c descriptive: same at vo
 void  MusicPlay(UWORD n);                       // 10be8
 void  MusicEnd(void);                           // 10c7c
 void  SoundFree(void);                          // 10cc4
+void  SoundStop(UWORD n);                                       // 10b4c
+void  SoundEnd(UWORD n);                                        // 10b80
+void  SoundResume(UWORD n);                                     // 10bb4
+void  MusicStop(void);                                          // 10c58
+void  MusicResume(void);                                        // 10ca0
+void  SoundVolume(DWORD music, DWORD digital);                  // 10cd0
 
 // main module timer callback, "void cdecl tfunc(void)" in ZOOP.OLD. It uses
 // EBX without saving it (10.0 cdecl), hence the AILCC pragma.
@@ -900,6 +915,8 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #if defined(__WATCOMC__)
 #include <i86.h>                    // int386, int386x, union REGS, delay
 #include <conio.h>                  // inp, outp
+#define PORT_IDLE()                 // the port shows the screen and reads input here
+#define VGA_WINDOW  ((UBYTE *) 0xa0000)     // VESA bank window
 #else
 #include "compat.h"
 #endif

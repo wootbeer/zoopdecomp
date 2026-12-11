@@ -54,6 +54,9 @@ void plat_joystick(int *x, int *y, int *buttons, int *present);
 
 int plat_quit_requested(void);
 
+/* The program: compat.c, called from main() in plat_sdl.c */
+int port_main(int argc, char *argv[]);
+
 #ifdef __cplusplus
 }
 #endif

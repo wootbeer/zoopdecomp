@@ -147,6 +147,7 @@ static long gtl_size;
 static opl3_chip opl;
 
 static int music_level = 256, effects_level = 256;
+static int xmidi_master = 127, digital_master = 127;
 
 void cdecl AIL_startup(void)
 {
@@ -289,6 +290,7 @@ static double chan_gain(struct ail_seq *s, int chan, int vel)
 	CHANNEL *c = &s->ch[chan];
 	double g = (vel / 127.0) * (c->volume / 127.0) * (c->expression / 127.0) * (s->volume / 127.0);
 	g *= (s->effects ? effects_level : music_level) / 256.0;
+	g *= xmidi_master / 127.0;
 	return g;
 }
 
@@ -876,7 +878,7 @@ static void mix_waves(int32_t *acc, int frames)
 		double g, gl, gr;
 		int pan;
 		if (!wvoice[v].on) continue;
-		g = chan_gain(wvoice[v].seq, wvoice[v].chan, wvoice[v].vel) * 0.7;
+		g = chan_gain(wvoice[v].seq, wvoice[v].chan, wvoice[v].vel) * 0.7 * (digital_master / 127.0);
 		pan = wvoice[v].seq->ch[wvoice[v].chan].pan;
 		gl = g * (pan <= 64 ? 1.0 : (127 - pan) / 63.0);
 		gr = g * (pan >= 64 ? 1.0 : pan / 64.0);
@@ -935,4 +937,54 @@ void AIL_port_render(int16_t *out, int frames)
 				if (seqs[i].used && seqs[i].status == SEQ_PLAYING) sequence_tick(&seqs[i]);
 		}
 	}
+}
+
+/* Master volumes, 0-127. XMIDI covers every sequence; digital scales the
+   wave synth samples on top of that, as the DIG driver's mix did. */
+void cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, LONG vol)
+{
+	int i;
+	(void)mdi;
+	if (vol < 0) vol = 0;
+	if (vol > 127) vol = 127;
+	plat_audio_lock();
+	xmidi_master = vol;
+	for (i = 0; i < OPL_VOICES; i++) if (voice[i].on) voice_level(i);
+	plat_audio_unlock();
+}
+
+void cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, LONG vol)
+{
+	(void)dig;
+	if (vol < 0) vol = 0;
+	if (vol > 127) vol = 127;
+	plat_audio_lock();
+	digital_master = vol;
+	plat_audio_unlock();
+}
+
+/* AIL DOS support: whole-file reads from the game folder */
+void * cdecl FILE_read(char *name, void *dest)
+{
+	long size;
+	void *p = plat_load_file(name, &size);
+	if (!p || !dest) return p;
+	memcpy(dest, p, size);
+	free(p);
+	return dest;
+}
+
+LONG cdecl FILE_size(char *name)
+{
+	long size;
+	void *p = plat_load_file(name, &size);
+	if (!p) return -1;
+	free(p);
+	return size;
+}
+
+LONG cdecl AIL_vmm_lock(void *p, ULONG size)
+{
+	(void)p; (void)size;
+	return 1;
 }
