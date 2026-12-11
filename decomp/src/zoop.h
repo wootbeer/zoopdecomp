@@ -360,10 +360,21 @@ struct SOUNDENTRY                   // size 0x0c (12)
 struct HISCORE                      // size 0x1c (28)
 {
     BYTE    name[8];                // +0x00 "....."
-    DWORD   unk_08;                 // +0x08 guess: score
-    DWORD   unk_0c;                 // +0x0c
-    WORD    unk_10;                 // +0x10
+    UDWORD  score;                  // +0x08
+    DWORD   kills;                  // +0x0c TotalKills
+    UWORD   level;                  // +0x10 Level (zero extended when shown)
     BYTE    time[8];                // +0x12 "0:00:00" (+0x1a pad)
+};
+
+// Menu palette group: colours n*16..n*16+15 of the menu screens (0x1e5e4-0x1ea58)
+typedef struct PALGROUP PALGROUP;
+struct PALGROUP                     // size 8
+{
+    BOOL    Pulse;                  // +0 selected: pulses between the lit and glow palettes
+    UBYTE   ColorEnd;               // +1 (n+1)*16, written only
+    UBYTE   pad;                    // +2
+    BOOL    Lit;                    // +3 shown with the lit palette
+    DWORD   Flash;                  // +4 fades from lit back to normal, 0x7f..0 step 4
 };
 
 // zoop.set file image (ReadConfig 0x20988, written by 0x20a6c)
@@ -639,14 +650,14 @@ extern UWORD DifficultyNet[5];               // 0427c0 initialised
 extern UDWORD LevelMusic[6];                 // 0427d4 initialised {29,30,31,33,32,34}; descriptive: SetLevel 0x196a0 does while(lev>5) lev-=6; MusicPlay(LevelMusic[lev]) (ZOOP.OLD had a switch). Placed after the 0x13244 local initialiser, so probably a static local of SetLevel; type guess (read as low word of 4-byte entries)
 
 // ---- front end / lobby module ----
-extern UWORD g_427ec[360][2];                // 0427ec initialised (x,y) screen points, read by 0x1eb28/0x1ec34/0x1edf0
-extern UBYTE g_42d8c[40];                    // 042d8c initialised byte table, read by 0x1ea58
-extern UBYTE g_42db4[44];                    // 042db4 initialised, address passed by 0x1f06c; layout unknown
-extern UBYTE g_42de0[16];                    // 042de0 initialised, address passed by 0x1f06c; layout unknown
-extern UBYTE g_42df0[16];                    // 042df0 initialised, address passed by 0x1f06c; layout unknown
-extern UBYTE g_42e00[20];                    // 042e00 initialised, address passed by 0x1f06c; layout unknown (size to next symbol)
-extern UBYTE g_42e14[54];                    // 042e14 initialised scan codes A-Z,0-9,... for name entry (0x205e4)
-extern BYTE g_42e4c[48];                     // 042e4c initialised "ABC...XYZ0123456789!+-.?{}[]#: " (no NUL), name entry characters (0x2170c, 0x221e0)
+extern UWORD DialPoints[360][2];                // 0427ec initialised (x,y) screen points, read by 0x1eb28/0x1ec34/0x1edf0
+extern UBYTE PulseStep[40];                    // 042d8c initialised byte table, read by 0x1ea58
+extern WORD LogoCellsZ[22];                    // 042db4 initialised, (dx,dy) cells of a logo letter
+extern WORD LogoCellsO1[8];                    // 042de0 initialised, (dx,dy) cells of a logo letter
+extern WORD LogoCellsO2[8];                    // 042df0 initialised, (dx,dy) cells of a logo letter
+extern WORD LogoCellsP[10];                    // 042e00 initialised, (dx,dy) cells of the P of the logo
+extern UBYTE KeyScanCodes[54];                    // 042e14 initialised scan codes A-Z,0-9,... for name entry (0x205e4)
+extern BYTE FontChars[48];                     // 042e4c initialised "ABC...XYZ0123456789!+-.?{}[]#: " (no NUL), name entry characters (0x2170c, 0x221e0)
 
 // ---- sound module ----
 extern HMDIDRIVER SoundMdi;                  // 044138 descriptive; AIL_install_MDI_INI(&SoundMdi)
@@ -813,27 +824,32 @@ extern UDWORD CircA[448*2];                  // 13b574 LoseSequence uses it as W
 extern BOOL CheckUV;                         // 13c374
 
 // ---- front end / lobby module ----
-extern UWORD g_13c3ac;                       // 13c3ac 0x1f5c8, 0x21104
-extern UWORD g_13c3ae;                       // 13c3ae 0x1f5c8, 0x20dcc
-extern UWORD g_13c3b0[9];                    // 13c3b0 size to next symbol (guess)
-extern UWORD g_13c3c2[8];                    // 13c3c2 size to next symbol (guess)
-extern WORD g_13c3d4;                        // 13c3d4 signed (read via dword+sar)
-extern UBYTE g_13c3d8[768];                  // 13c3d8 palette (0x1e5e4)
-extern UBYTE g_13c6d8[768];                  // 13c6d8 palette
-extern UBYTE g_13c9d8[768];                  // 13c9d8 palette
-extern DWORD g_13ccd8;                       // 13ccd8
-extern HISCORE g_13ccdc[5];                  // 13ccdc high score table (0x21730 fills defaults ".....", "0:00:00")
-extern UBYTE g_13cdf0[17][8];                // 13cdf0 17 entries of 8 bytes: bytes +0..+3, DWORD +4 (0x1e5e4)
-extern UBYTE g_13ce78[768];                  // 13ce78 working palette (0x1e5e4 copies g_13c3d8 here)
-extern UBYTE *g_13d178;                      // 13d178 palette pointer
-extern UBYTE *g_13d17c;                      // 13d17c palette pointer
-extern UBYTE *g_13d180;                      // 13d180 palette pointer
-extern DWORD g_13d184[8][4];                 // 13d184 0x1f06c/0x1f23c/0x1f358
-extern ZOOPCONFIG ConfigBuf;                 // 13d204 descriptive; zoop.set file image (ReadConfig 0x20988)
-extern DWORD g_13d210[4];                    // 13d210 0x22dc4 (player ranking)
-extern DWORD g_13d220[4];                    // 13d220 0x22dc4, 0x22ec4, 0x230ac
-extern BYTE g_13d230[36];                    // 13d230 text buffer (0x22ec4); size to next symbol
-extern DWORD g_13d254;                       // 13d254 net lobby
+extern UWORD TitleCursor;                    // 13c3ac
+extern UWORD OptionsCursor;                  // 13c3ae
+extern UWORD DialSprite[9];                  // 13c3b0
+extern UWORD DialPos[9];                     // 13c3c2
+extern WORD  DialSelect;                     // 13c3d4
+extern UBYTE MenuPal1[768];                  // 13c3d8 *1.pal normal
+extern UBYTE MenuPal2[768];                  // 13c6d8 *2.pal lit
+extern UBYTE MenuPal3[768];                  // 13c9d8 *3.pal glow
+extern UBYTE *ScreenPal;                     // 13ccd8
+extern HISCORE HiScores[5];                  // 13ccdc
+extern HISCORE HiScoreSpare[5];              // 13cd68 never referenced
+extern UBYTE PalPhase;                       // 13cdf4
+extern PALGROUP PalGroup[16];                // 13cdf8
+extern UBYTE MenuPal[768];                   // 13ce78
+extern UBYTE *PalNormalP;                    // 13d178
+extern UBYTE *PalGlowP;                      // 13d17c
+extern UBYTE *PalLitP;                       // 13d180
+extern DWORD LogoX[4], LogoY[4];             // 13d184 13d194
+extern DWORD LogoTargetX[4], LogoTargetY[4]; // 13d1a4 13d1b4
+extern DWORD LogoDirX[4], LogoDirY[4];       // 13d1c4 13d1d4
+extern DWORD LogoSpeedX[4], LogoSpeedY[4];   // 13d1e4 13d1f4
+extern ZOOPCONFIG ConfigBuf;                 // 13d204 ZOOP.SET image
+extern DWORD NetWins[4];                     // 13d210
+extern DWORD NetRank[4];                     // 13d220
+extern BYTE  NetLine[36];                    // 13d230
+extern DWORD NetSlot;                        // 13d254
 
 // ---- network library ----
 extern DWORD NET_Player_Type;                // 13d29c NET_GAME_PLAYER (4) or another type
@@ -917,6 +933,8 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #include <conio.h>                  // inp, outp
 #define PORT_IDLE()                 // the port shows the screen and reads input here
 #define VGA_WINDOW  ((UBYTE *) 0xa0000)     // VESA bank window
+#define BANK_COPY(i) 65536                  // bytes Copy2Svga copies to bank i
+#define GLINE(n)    GLine[n]                // GLine[] indexed by a sprite's line (may be out of range)
 #else
 #include "compat.h"
 #endif
@@ -1051,5 +1069,71 @@ void LoseSequence(void);
 void WinSequence(void);
 void SetupJoystick(void);
 void main(int argc, char *argv[]);
+
+//===========================================================================
+// Front end (0x1e5b0-0x23a13, front.c). Names are descriptive.
+//===========================================================================
+
+#define BIGFONT         42          // sprite of the big menu font: A-Z, 0-9, punctuation, 47 blank
+#define K_BACKSPACE     0x0e
+
+// NET_Player_Type values the lobby uses besides NET_GAME_PLAYER
+#define NET_NO_PLAYER   0
+#define NET_SPECTATOR   1           // guess: name; while the "slots taken" screen is up
+#define NET_LOBBY       2           // guess: name; in the lobby, not yet playing
+
+void SPal(BYTE i, BYTE r, BYTE g, BYTE b);                    // 10f8c main module
+void LoadPalette(char *name, UBYTE *pal);                     // 1e5b0
+void PalGroupInit(void);                                      // 1e5e4
+void PalGroupNormal(DWORD g);                                 // 1e66c
+void PalGroupLit(DWORD g);                                    // 1e6a4
+void PalGroupPulse(DWORD g, UBYTE phase);                     // 1e6dc
+void PalGroupFlash(DWORD g, UBYTE phase);                     // 1e840
+void PalGroupCycle(void);                                     // 1ea58
+void MenuGraphicUpdate(void);                                 // 1eb14
+void LevelDialSetup(void);                                    // 1eb28
+void LevelDialNext(void);                                     // 1ec34
+void LevelDialPrev(void);                                     // 1edf0
+void LogoLetterPlace(DWORD x, DWORD y, WORD *cells, DWORD first, DWORD count); // 1efd4
+void LogoPlace(void);                                         // 1f06c
+void LogoMove(void);                                          // 1f23c
+void ZoopLogo(void);                                          // 1f358
+void BootUp(void);                                            // 1f5c8
+void FillPalColor(UBYTE *pal, UBYTE r, UBYTE g, UBYTE b);     // 1f7b8
+void FadeToColor(UBYTE r, UBYTE g, UBYTE b);                  // 1f7dc
+void AudioScreen(void);                                       // 1f818
+void DifficultyShow(void);                                    // 1ff84
+void DifficultyShowNow(void);                                 // 1fffc
+UWORD PlayModeScreen(WORD mode);                              // 2007c
+void ShowControl(void);                                       // 20474
+WORD KeyFrame(UWORD key);                                     // 205e4
+void ShowKeys(void);                                          // 20628
+void KeyRedefine(UWORD which);                                // 206fc
+void ReadConfig(void);                                        // 20988
+void WriteConfig(void);                                       // 20a6c
+UWORD KeyScreen(void);                                        // 20b00
+UWORD OptionsScreen(void);                                    // 20dcc
+void Options(void);                                           // 210b8
+UWORD MainMenu(void);                                         // 21104
+UWORD TitleSequence(void);                                    // 21634
+WORD FontCharIndex(BYTE c);                                   // 2170c
+void LoadHiScores(char *name);                                // 21730
+void SaveHiScores(char *name);                                // 21958
+WORD HiScoreInsert(UDWORD score);                             // 219a0
+void FONTPrint(DWORD x, DWORD y, BYTE *s);                    // 21b14
+void FONTPrintNoSpace(DWORD x, DWORD y, BYTE *s);             // 21d04
+DWORD GetKeyChar(BYTE *c);                                    // 21ee8
+void EnterName(BYTE *name, UWORD x, UWORD y, UWORD len);      // 221e0
+void HiScoreEnterName(UWORD rank);                            // 225f0
+UWORD HiScoreSequence(void);                                  // 22710
+void NetMessage(BYTE *s);                                     // 22c50
+void NetShowCountdown(DWORD n);                               // 22cbc
+void NetEnterName(BYTE *name);                                // 22d50
+void NetRankPlayers(void);                                    // 22dc4
+void NetShowSelf(void);                                       // 22ec4
+void NetShowNextPlayer(void);                                 // 230ac
+void NetShowNextSlot(void);                                   // 232d0
+BOOL NetSlotsTaken(void);                                     // 234e0
+BOOL NetLobby(void);                                          // 235cc
 
 #endif // ZOOP_H

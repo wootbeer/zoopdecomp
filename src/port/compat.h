@@ -59,6 +59,14 @@ void port_idle(void);
    it, so pointers the game keeps into the window stay valid. */
 extern unsigned char port_vga_window[65536];
 #define VGA_WINDOW port_vga_window
+#define BANK_COPY(i) ((i) == 4 ? 307200 - 4 * 65536 : 65536)
+
+/* GLine[n] for a sprite's line - 1, which is out of range for sprites on
+   no line. Gives the memory the DOS game reached there, so the original
+   behaviour (reads of the palette, writes into buf2) is kept. */
+struct LINE;
+struct LINE *port_gline(int n);
+#define GLINE(n) (*port_gline(n))
 
 #ifdef __cplusplus
 }

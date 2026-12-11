@@ -150,8 +150,8 @@ void *plat_load_file(const char *name, long *size)
 
 static int has_game(const char *dir)
 {
-	char p[1024];
-	return is_dir(dir) && find_ci(dir, "GFX", p, sizeof p) && find_ci(p, "ZOOP.OUT", p, sizeof p);
+	char gfx[1024], out[1024];
+	return is_dir(dir) && find_ci(dir, "GFX", gfx, sizeof gfx) && find_ci(gfx, "ZOOP.OUT", out, sizeof out);
 }
 
 static int pick_game_dir(int argc, char **argv)
@@ -316,9 +316,35 @@ static void toggle_fullscreen(void)
 	SDL_ShowCursor(f ? SDL_ENABLE : SDL_DISABLE);
 }
 
+/* For testing without a keyboard: ZOOP_TESTKEYS="3000:+1c,3100:-1c,..." presses
+   (+) and releases (-) DOS scan codes (hex) at times in ms after start. */
+static void test_keys(void)
+{
+	static const char *p;
+	static int init;
+	static uint64_t start;
+	if (!init) {
+		init = 1;
+		p = getenv("ZOOP_TESTKEYS");
+		start = plat_ticks_us();
+	}
+	while (p && *p) {
+		char *end;
+		unsigned long t = strtoul(p, &end, 10);
+		int down, code;
+		if (*end != ':' || (end[1] != '+' && end[1] != '-')) { p = NULL; break; }
+		if ((plat_ticks_us() - start) / 1000 < t) break;
+		down = end[1] == '+';
+		code = (int)strtol(end + 2, &end, 16);
+		if (code > 0 && code < 128) key_event(code, down);
+		p = *end == ',' ? end + 1 : NULL;
+	}
+}
+
 void plat_pump(void)
 {
 	SDL_Event e;
+	test_keys();
 	while (SDL_PollEvent(&e)) {
 		switch (e.type) {
 		case SDL_QUIT:

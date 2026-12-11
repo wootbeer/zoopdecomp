@@ -386,7 +386,9 @@ void Copy2Svga(UBYTE *buf)
     WaitTimer();
     for(i=0;i<5;i++) {
         SvgaSetBank(&Svga, i);
-        memcpy(VGA_WINDOW,(BYTE *) buf+(i*65536),65536);  // PORT: VESA bank window
+        // BUG: the last bank copies 20480 bytes past the end of the 307200
+        // byte buffer (from buf2 in the original, off screen); the port stops at the end
+        memcpy(VGA_WINDOW,(BYTE *) buf+(i*65536),BANK_COPY(i));  // PORT: VESA bank window
         }
 }
 
@@ -1341,7 +1343,9 @@ void KillHarmless( WORD i, UWORD l )
 	// Only when the line is full (new in the shipped code)
 	if( s->quad==0 || s->quad==2 ) maxl = 5;
 	else maxl = 8;
-	if( GLine[(UWORD)s->line-1].count < maxl ) return;
+	// BUG: a sprite on no line (line 0 or 0xffff) reads GLine[-1], the end
+	// of GFXCas.palette, or GLine[65534], in buf2. GLINE() sees to that in the port.
+	if( GLINE((UWORD)s->line-1).count < maxl ) return;
 
    KillSp=FALSE;
    if((s->id>COLOR4 && ( s->id<EXPLODE) || (s->id==BONUSB)) && s->line == l ) {
@@ -1536,7 +1540,9 @@ void FindLineCount()
 	// BUG: s starts at sprite 0 but i at 1, so sprites 0..198 are checked (199 never)
   	for(i=1;i<NUMSPRITES;i++) {
     	if(s->active==TRUE && (UWORD)s->line>0 && (s->id<EXPLODE || (s->id==BONUSB))) {
-      	GLine[(UWORD)s->line-1].count++;
+      	// BUG: line 0xffff passes the test above, and GLine[65534].count is
+      	// the background pixels (442,437)-(443,437) in buf2
+      	GLINE((UWORD)s->line-1).count++;
       	if(s->id==BONUSB) {
 				BonusCount++;
 				}
@@ -2069,6 +2075,9 @@ UWORD CheckCollision(UWORD l,WORD xoff,WORD yoff)
 
   	if(GLine[l-1].count==0) return(0);
   	cl=0;
+#ifdef ZOOP_PORT
+	hit=e;  // any sprite: with cl still 0 the result is 0 either way
+#endif
 
   	switch(r) {
     	case 0:
@@ -2125,7 +2134,8 @@ UWORD CheckCollision(UWORD l,WORD xoff,WORD yoff)
       	break;
     	}
 
-	// BUG: hit is uninitialised if the line count says sprites but none matched
+	// BUG: hit is uninitialised (the caller's ECX) if the line count says
+	// sprites but none matched, or r > 3; harmless, cl is then 0
   	e=hit;
   	if(!((sxx < e->x) || (sx > e->x+32) || (syy < e->y) || (sy > e->y+32))) return(cl);
   	return(0);
@@ -2157,7 +2167,7 @@ BOOL GCheckGameOver()
       	if(s->quad==0 || s->quad==2 ) maxl = 5;
 			else maxl = 8;
 
-			if( s->id<PCOLOR1 && GLine[(UWORD)s->line-1].count == maxl ) {
+			if( s->id<PCOLOR1 && GLINE((UWORD)s->line-1).count == maxl ) {
       		if(s->quad==0 && s->y==160-32) Strobe=TRUE;
       		if(s->quad==1 && s->x==352+32) Strobe=TRUE;
       		if(s->quad==2 && s->y==256+32) Strobe=TRUE;
@@ -2815,14 +2825,16 @@ void AddBlock( DWORD rcolor, DWORD nblocks )
 		FoundLine = TRUE;
 		if( GLine[ l ].count >= maxl ) {  //Line to full for additions
 			FoundLine = FALSE;
-			// BUG: j starts at l+1 unmasked, so l == 15 reads GLine[16] (past the array)
+			// BUG: j starts at l+1 unmasked, so l == 15 reads GLine[16], which
+			// is DangerLine[0..9]; its count (DangerLine[2..3]) is usually < 6, so
+			// the block goes to quad 4, line 0
 			for( j=l+1; j!=l; j = (j+1) & 15 ) {
 				q = j / 4;
 				r = j % 4;
 				if( q == 0 || q == 2 ) maxl = 3;  //top or bottom
 				else maxl = 6; //left or right
 
-				if( GLine[ j ].count < maxl ) {
+				if( GLINE( j ).count < maxl ) {
 					FoundLine = TRUE;
 					break;  //Found room in line
 					}
@@ -3721,6 +3733,9 @@ UWORD GPlayerCollision(void)
 
     DoBeam = TRUE;
 
+#ifdef ZOOP_PORT
+    cl = 0;
+#endif
     // BUG: cl is left uninitialised if GPlayerFacing is not 0..3
     switch (GPlayerFacing) {
         case FACEUP:
@@ -5743,6 +5758,9 @@ void Zoop(void)
 	UWORD Option,i;
 
 	QuitGame=FALSE;
+#ifdef ZOOP_PORT
+	Win=FALSE;
+#endif
 
 	Level=1;
 

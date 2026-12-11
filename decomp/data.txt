@@ -9,14 +9,14 @@
 00042680   140 LevelNet                 # LEVEL [MAXLEVELS]; main module (ZOOP.OLD); initialised, network play
 000427c0     a DifficultyNet            # UWORD [5]; main module (ZOOP.OLD); initialised
 000427d4    18 LevelMusic               # UDWORD [6]; main module (ZOOP.OLD); initialised {29,30,31,33,32,34}; descriptive: SetLevel 0x196a0 does while(lev>5) lev-=6; MusicPlay(LevelMusic[lev]) (ZOOP.OLD had a switch). Placed after the 0x13244 local initialiser, so probably a static local of SetLevel; type guess (read as low word of 4-byte entries)
-000427ec   5a0 g_427ec                  # UWORD [360][2]; front end / lobby module; initialised (x,y) screen points, read by 0x1eb28/0x1ec34/0x1edf0
-00042d8c    28 g_42d8c                  # UBYTE [40]; front end / lobby module; initialised byte table, read by 0x1ea58
-00042db4    2c g_42db4                  # UBYTE [44]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown
-00042de0    10 g_42de0                  # UBYTE [16]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown
-00042df0    10 g_42df0                  # UBYTE [16]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown
-00042e00    14 g_42e00                  # UBYTE [20]; front end / lobby module; initialised, address passed by 0x1f06c; layout unknown (size to next symbol)
-00042e14    36 g_42e14                  # UBYTE [54]; front end / lobby module; initialised scan codes A-Z,0-9,... for name entry (0x205e4)
-00042e4c    30 g_42e4c                  # BYTE [48]; front end / lobby module; initialised "ABC...XYZ0123456789!+-.?{}[]#: " (no NUL), name entry characters (0x2170c, 0x221e0)
+000427ec   5a0 DialPoints               # UWORD [360][2]; front end; (x,y) of the positions around the level dial
+00042d8c    28 PulseStep                # UBYTE [40]; front end; pulse speed by phase/4
+00042db4    2c LogoCellsZ               # WORD [22]; front end; (dx,dy) 32 pixel cells of the logo Z
+00042de0    10 LogoCellsO1              # WORD [8]; front end; cells of the first O
+00042df0    10 LogoCellsO2              # WORD [8]; front end; cells of the second O
+00042e00    14 LogoCellsP               # WORD [10]; front end; cells of the P
+00042e14    36 KeyScanCodes             # UBYTE [54]; front end; scan code of each key sprite frame
+00042e4c    30 FontChars                # BYTE [48]; front end; name entry characters, no NUL
 00044138     4 SoundMdi                 # HMDIDRIVER; sound module; descriptive; AIL_install_MDI_INI(&SoundMdi)
 0004413c     4 SoundDig                 # HDIGDRIVER; sound module; descriptive; AIL_install_DIG_INI(&SoundDig)
 00044140     2 SoundCount               # UWORD; sound module; descriptive; number of SoundLoad()ed files
@@ -177,27 +177,36 @@
 0013b570     4 JoyLastMov               # DWORD; main module (ZOOP.OLD)
 0013b574   e00 CircA                    # UDWORD [448*2]; main module (ZOOP.OLD); LoseSequence uses it as WORD tables
 0013c374     1 CheckUV                  # BOOL; main module (ZOOP.OLD)
-0013c3ac     2 g_13c3ac                 # UWORD; front end / lobby module; 0x1f5c8, 0x21104
-0013c3ae     2 g_13c3ae                 # UWORD; front end / lobby module; 0x1f5c8, 0x20dcc
-0013c3b0    12 g_13c3b0                 # UWORD [9]; front end / lobby module; size to next symbol (guess)
-0013c3c2    10 g_13c3c2                 # UWORD [8]; front end / lobby module; size to next symbol (guess)
-0013c3d4     2 g_13c3d4                 # WORD; front end / lobby module; signed (read via dword+sar)
-0013c3d8   300 g_13c3d8                 # UBYTE [768]; front end / lobby module; palette (0x1e5e4)
-0013c6d8   300 g_13c6d8                 # UBYTE [768]; front end / lobby module; palette
-0013c9d8   300 g_13c9d8                 # UBYTE [768]; front end / lobby module; palette
-0013ccd8     4 g_13ccd8                 # DWORD; front end / lobby module
-0013ccdc    8c g_13ccdc                 # HISCORE [5]; front end / lobby module; high score table (0x21730 fills defaults ".....", "0:00:00")
-0013cdf0    88 g_13cdf0                 # UBYTE [17][8]; front end / lobby module; 17 entries of 8 bytes: bytes +0..+3, DWORD +4 (0x1e5e4)
-0013ce78   300 g_13ce78                 # UBYTE [768]; front end / lobby module; working palette (0x1e5e4 copies g_13c3d8 here)
-0013d178     4 g_13d178                 # UBYTE *; front end / lobby module; palette pointer
-0013d17c     4 g_13d17c                 # UBYTE *; front end / lobby module; palette pointer
-0013d180     4 g_13d180                 # UBYTE *; front end / lobby module; palette pointer
-0013d184    80 g_13d184                 # DWORD [8][4]; front end / lobby module; 0x1f06c/0x1f23c/0x1f358
-0013d204     c ConfigBuf                # ZOOPCONFIG; front end / lobby module; descriptive; zoop.set file image (ReadConfig 0x20988)
-0013d210    10 g_13d210                 # DWORD [4]; front end / lobby module; 0x22dc4 (player ranking)
-0013d220    10 g_13d220                 # DWORD [4]; front end / lobby module; 0x22dc4, 0x22ec4, 0x230ac
-0013d230    24 g_13d230                 # BYTE [36]; front end / lobby module; text buffer (0x22ec4); size to next symbol
-0013d254     4 g_13d254                 # DWORD; front end / lobby module; net lobby
+0013c3ac     2 TitleCursor              # UWORD; front end; main menu position
+0013c3ae     2 OptionsCursor            # UWORD; front end; options screen position
+0013c3b0    12 DialSprite               # UWORD [9]; front end; level dial sprites
+0013c3c2    12 DialPos                  # UWORD [9]; front end; dial sprite positions in DialPoints
+0013c3d4     2 DialSelect               # WORD; front end; dial sprite of the selected level
+0013c3d8   300 MenuPal1                 # UBYTE [768]; front end; *1.pal normal
+0013c6d8   300 MenuPal2                 # UBYTE [768]; front end; *2.pal lit
+0013c9d8   300 MenuPal3                 # UBYTE [768]; front end; *3.pal glow
+0013ccd8     4 ScreenPal                # UBYTE *; front end; set to GPalette, never read
+0013ccdc    8c HiScores                 # HISCORE [5]; front end; table of the current game mode
+0013cd68    8c HiScoreSpare             # HISCORE [5]; front end; never referenced (guess)
+0013cdf4     1 PalPhase                 # UBYTE; front end; menu pulse phase
+0013cdf8    80 PalGroup                 # PALGROUP [16]; front end; menu palette groups
+0013ce78   300 MenuPal                  # UBYTE [768]; front end; palette being shown
+0013d178     4 PalNormalP               # UBYTE *; front end; -> MenuPal1
+0013d17c     4 PalGlowP                 # UBYTE *; front end; -> MenuPal3
+0013d180     4 PalLitP                  # UBYTE *; front end; -> MenuPal2
+0013d184    10 LogoX                    # DWORD [4]; front end; logo letters 16.16
+0013d194    10 LogoY                    # DWORD [4]; front end
+0013d1a4    10 LogoTargetX              # DWORD [4]; front end; pixels
+0013d1b4    10 LogoTargetY              # DWORD [4]; front end
+0013d1c4    10 LogoDirX                 # DWORD [4]; front end
+0013d1d4    10 LogoDirY                 # DWORD [4]; front end
+0013d1e4    10 LogoSpeedX               # DWORD [4]; front end
+0013d1f4    10 LogoSpeedY               # DWORD [4]; front end
+0013d204     c ConfigBuf                # ZOOPCONFIG; front end; ZOOP.SET image
+0013d210    10 NetWins                  # DWORD [4]; front end; lobby wins, sorted
+0013d220    10 NetRank                  # DWORD [4]; front end; lobby player numbers sorted with NetWins
+0013d230    24 NetLine                  # BYTE [36]; front end; lobby text of one player line
+0013d254     4 NetSlot                  # DWORD; front end; lobby line refreshed next
 0013d29c     4 NET_Player_Type          # DWORD; network library; NET_GAME_PLAYER (4) or another type
 0013d2a0     c NET_Player_Name          # BYTE [12]; network library; size to next field
 0013d2ac     2 NET_Player_Level         # UWORD; network library

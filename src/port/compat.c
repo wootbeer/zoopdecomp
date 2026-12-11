@@ -252,6 +252,35 @@ DWORD NETFindIdlePlayer(void) { return -1; }
 DWORD NETMaxPlayerCount(void) { return 4; }
 
 /* ------------------------------------------------------------------ */
+/* Out of range GLine[] entries, at their DOS addresses                */
+
+#define DOS_GLINE       0x490a4
+#define DOS_GFXCAS_PAL  (0x48d9c + 8)       /* GFXCas.palette */
+#define DOS_DANGERLINE  0x49144
+#define DOS_BUF1        0x59a58
+#define DOS_BUF2        0xa4a58
+#define DOS_BUF3        0xefa58
+
+LINE *port_gline(int n)
+{
+	static LINE elsewhere;
+	uint32_t a;
+	if (n >= 0 && n < NUMLINES) return &GLine[n];
+	a = DOS_GLINE + (uint32_t)n * sizeof(LINE);
+	if (a >= DOS_GFXCAS_PAL && a + sizeof(LINE) <= DOS_GFXCAS_PAL + 768)
+		return (LINE *)(GFXCas.palette + (a - DOS_GFXCAS_PAL));
+	if (a >= DOS_DANGERLINE && a + sizeof(LINE) <= DOS_DANGERLINE + NUMLINES)
+		return (LINE *)((UBYTE *)DangerLine + (a - DOS_DANGERLINE));
+	if (a >= DOS_BUF1 && a + sizeof(LINE) <= DOS_BUF1 + 307200)
+		return (LINE *)(buf1 + (a - DOS_BUF1));
+	if (a >= DOS_BUF2 && a + sizeof(LINE) <= DOS_BUF2 + 307200)
+		return (LINE *)(buf2 + (a - DOS_BUF2));
+	if (a >= DOS_BUF3 && a + sizeof(LINE) <= DOS_BUF3 + 307200)
+		return (LINE *)(buf3 + (a - DOS_BUF3));
+	return &elsewhere;
+}
+
+/* ------------------------------------------------------------------ */
 /* C library                                                           */
 
 static char *to_base(unsigned long v, int neg, char *buf, int radix)
@@ -299,6 +328,7 @@ static void shutdown_at_exit(void)
 /* plat_sdl.c's main() calls this, so SDL can wrap main where it needs to */
 int port_main(int argc, char *argv[])
 {
+	setvbuf(stdout, NULL, _IONBF, 0);
 	if (!plat_init(argc, argv)) return 1;
 	atexit(shutdown_at_exit);
 	zoop_main(argc, argv);
