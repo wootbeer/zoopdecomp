@@ -237,8 +237,8 @@ void LevelDialSetup(void)
         sp->xmov = 0;
         sp->ymov = 0;
         sp->x = DialPoints[pos][0];
-        sp->active = TRUE;
         sp->y = DialPoints[pos][1];
+        sp->active = TRUE;
         if (i == 0) {
             SPRITENewAnim(s, anim+9, 1);
             GSprite[s].forcedupdate = TRUE;
@@ -259,33 +259,30 @@ void LevelDialSetup(void)
 void LevelDialNext(void)
 {
     WORD old, p;
-    UWORD s, j, k, steps;
+    UWORD j, k, steps;
     SPRITE *sp;
 
     old = DialSelect;
-    s = DialSprite[old];
-    SPRITENewAnim(s, GSprite[s].anim+9, 1);
+    steps = 20;
+    SPRITENewAnim(DialSprite[old], GSprite[DialSprite[old]].anim+9, 1);
     DialSelect--;
     if (DialSelect < 0) DialSelect = 8;
-    s = DialSprite[DialSelect];
-    SPRITENewAnim(s, GSprite[s].anim+9, 1);
-    steps = 20;
+    SPRITENewAnim(DialSprite[DialSelect], GSprite[DialSprite[DialSelect]].anim+9, 1);
     for (k = 0; k < steps/2; k++) {
         for (j = 0; j < 9; j++) {
+            sp = &GSprite[DialSprite[j]];
             p = DialPos[j] + 4;
             if (p > 359) p = 0;
             DialPos[j] = p;
-            sp = &GSprite[DialSprite[j]];
             sp->x = DialPoints[p][0];
-            sp->forcedupdate = TRUE;
             sp->y = DialPoints[p][1];
+            sp->forcedupdate = TRUE;
         }
         WaitTimer();
         MenuGraphicUpdate();
         PalGroupCycle();
     }
-    s = DialSprite[old];
-    SPRITENewAnim(s, GSprite[s].anim-18, 1);
+    SPRITENewAnim(DialSprite[old], GSprite[DialSprite[old]].anim-18, 1);
     WaitTimer();
     MenuGraphicUpdate();
     PalGroupCycle();
@@ -297,38 +294,41 @@ void LevelDialNext(void)
 void LevelDialPrev(void)
 {
     WORD old, p;
-    UWORD s, j, k, steps;
+    UWORD j, k, steps;
     SPRITE *sp;
 
     old = DialSelect;
-    s = DialSprite[old];
-    SPRITENewAnim(s, GSprite[s].anim+9, 1);
+    steps = 20;
+    SPRITENewAnim(DialSprite[old], GSprite[DialSprite[old]].anim+9, 1);
     DialSelect++;
     if (DialSelect > 8) DialSelect = 0;
-    s = DialSprite[DialSelect];
-    SPRITENewAnim(s, GSprite[s].anim+9, 1);
-    steps = 20;
+    SPRITENewAnim(DialSprite[DialSelect], GSprite[DialSprite[DialSelect]].anim+9, 1);
     for (k = 0; k < steps/2; k++) {
         for (j = 0; j < 9; j++) {
+            sp = &GSprite[DialSprite[j]];
             p = DialPos[j] - 4;
             if (p < 0) p = 359;
             DialPos[j] = p;
-            sp = &GSprite[DialSprite[j]];
             sp->x = DialPoints[p][0];
-            sp->forcedupdate = TRUE;
             sp->y = DialPoints[p][1];
+            sp->forcedupdate = TRUE;
         }
         WaitTimer();
         MenuGraphicUpdate();
         PalGroupCycle();
     }
-    s = DialSprite[old];
-    SPRITENewAnim(s, GSprite[s].anim-18, 1);
+    SPRITENewAnim(DialSprite[old], GSprite[DialSprite[old]].anim-18, 1);
     WaitTimer();
     MenuGraphicUpdate();
     PalGroupCycle();
     Level--;
     if (Level < 1) Level = 9;
+}
+
+// 0x1efac waits for Esc, Ctrl or Enter. Never called.
+void WaitEscFireEnter(void)
+{
+    while (KEY[K_ESC] != 1 && KEY[K_FIRE] != 1 && KEY[K_ENTER] != 1) PORT_IDLE();
 }
 
 // 0x1efd4 places the block sprites of one logo letter; blocks off screen are hidden
@@ -580,6 +580,7 @@ void FadeToColor(UBYTE r, UBYTE g, UBYTE b)
 // Up/Down move, Left/Right switch, Fire/Enter on exit or Esc leave and save zoop.set.
 void AudioScreen(void)
 {
+    FILE *fp;
     WORD cursor, delay, exit;
     UWORD dir;
     BOOL fire, moved;
@@ -627,9 +628,9 @@ void AudioScreen(void)
         PalGroupLit(4);
     }
     PalGroup[1].Pulse = TRUE;
+    cursor = 1;
     MorphPal(0, 255, 4, MenuPal);
 
-    cursor = 1;
     delay = 0;
     exit = 0;
     while (exit == 0) {
@@ -638,8 +639,7 @@ void AudioScreen(void)
         if (KEY[K_ESC] == TRUE) exit = 9;
         if (fire == TRUE && cursor == 7) exit = 1;
 
-        if (delay != 0) delay--;
-        else {
+        if (delay == 0) {
             moved = FALSE;
             if (dir == PLAYERUP && cursor > 1) {
                 SoundPlayQuiet(MENU_SOUND);
@@ -796,16 +796,29 @@ void AudioScreen(void)
                     PalGroup[2].Pulse = FALSE;
                     PalGroup[2].Flash = 0;
                     PalGroupNormal(2);
-                    SoundFx = FALSE;
                     PalGroup[3].Pulse = TRUE;
+                    SoundFx = FALSE;
                 }
             }
         }
+        else delay--;
         WaitTimer();
         PalGroupCycle();
     }
     SoundPlayQuiet(MENU_SOUND);
-    WriteConfig();                  // inlined by the original compiler
+    // WriteConfig(), written out here as in the original
+    fp = fopen("zoop.set", "wb");               // PORT: file path; no NULL check
+    ConfigBuf.AuxInput = AuxInput;
+    ConfigBuf.Key_Down = Key_Down;
+    ConfigBuf.Key_Up = Key_Up;
+    ConfigBuf.Key_Left = Key_Left;
+    ConfigBuf.Key_Right = Key_Right;
+    ConfigBuf.Key_Fire = Key_Fire;
+    ConfigBuf.Key_Pause = Key_Pause;
+    ConfigBuf.SoundFx = SoundFx;
+    ConfigBuf.SoundMusic = SoundMusic;
+    fwrite(&ConfigBuf, 1, sizeof(ZOOPCONFIG), fp);
+    fclose(fp);
     FadeToColor(MenuPal1[0], MenuPal1[1], MenuPal1[2]);
 }
 
@@ -852,7 +865,7 @@ void DifficultyShowNow(void)
 // 0x2007c level play (mode LEVELPLAY) or continuous play setup: cursor 1 =
 // starting level on the dial (Left/Right turn it, held), 2 = difficulty 1-5
 // (Left/Right). Fire/Enter returns 1 (play), Esc 9.
-UWORD PlayModeScreen(WORD mode)
+WORD PlayModeScreen(WORD mode)
 {
     WORD cursor, delay, exit;
     UWORD dir;
@@ -884,9 +897,9 @@ UWORD PlayModeScreen(WORD mode)
     PalGroup[1].Pulse = TRUE;
     PalGroupLit(1);
     DifficultyShowNow();
+    cursor = 1;
     MorphPal(0, 255, 4, MenuPal);
 
-    cursor = 1;
     Level = 1;
     delay = 0;
     exit = 0;
@@ -896,8 +909,7 @@ UWORD PlayModeScreen(WORD mode)
         if (KEY[K_ESC] == TRUE) exit = 9;
         if (fire == TRUE) exit = 1;
 
-        if (delay != 0) delay--;
-        else {
+        if (delay == 0) {
             moved = FALSE;
             if (dir == PLAYERUP && cursor > 1) {
                 PalGroup[cursor].Pulse = FALSE;
@@ -954,6 +966,7 @@ UWORD PlayModeScreen(WORD mode)
                 }
             }
         }
+        else delay--;
         WaitTimer();
         PalGroupCycle();
     }
@@ -971,7 +984,7 @@ void ShowControl(void)
     UWORD c;
 
     c = 112;
-    if (AuxInput == CONTROL_MOUSE && MouseFound == FALSE) AuxInput = CONTROL_KEYBOARD;
+    if (AuxInput == CONTROL_MOUSE && !MouseFound) AuxInput = CONTROL_KEYBOARD;
     switch (AuxInput) {
     case CONTROL_KEYBOARD:
         CopyPal(MenuPal2, MenuPal, c, c, 1);
@@ -1020,7 +1033,7 @@ void ShowKeys(void)
 // 0x206fc sets key 1-6 (up, down, left, right, fire, pause) to the lowest key
 // held, if it is not used by another one; P is only allowed for pause.
 // (0x206e4 is its jump table.)
-void KeyRedefine(UWORD which)
+void KeyRedefine(WORD which)
 {
     DWORD key, i;
 
@@ -1037,28 +1050,28 @@ void KeyRedefine(UWORD which)
 
     switch (which) {
     case 1:
-        if (key != Key_Down && key != Key_Left && key != Key_Right &&
-            key != Key_Fire && key != Key_Pause && key != K_PAUSE) Key_Up = key;
+        if (Key_Down != key && Key_Left != key && Key_Right != key &&
+            Key_Fire != key && Key_Pause != key && key != K_PAUSE) Key_Up = key;
         break;
     case 2:
-        if (key != Key_Up && key != Key_Left && key != Key_Right &&
-            key != Key_Fire && key != Key_Pause && key != K_PAUSE) Key_Down = key;
+        if (Key_Up != key && Key_Left != key && Key_Right != key &&
+            Key_Fire != key && Key_Pause != key && key != K_PAUSE) Key_Down = key;
         break;
     case 3:
-        if (key != Key_Down && key != Key_Up && key != Key_Right &&
-            key != Key_Fire && key != Key_Pause && key != K_PAUSE) Key_Left = key;
+        if (Key_Down != key && Key_Up != key && Key_Right != key &&
+            Key_Fire != key && Key_Pause != key && key != K_PAUSE) Key_Left = key;
         break;
     case 4:
-        if (key != Key_Down && key != Key_Up && key != Key_Left &&
-            key != Key_Fire && key != Key_Pause && key != K_PAUSE) Key_Right = key;
+        if (Key_Down != key && Key_Up != key && Key_Left != key &&
+            Key_Fire != key && Key_Pause != key && key != K_PAUSE) Key_Right = key;
         break;
     case 5:
-        if (key != Key_Down && key != Key_Up && key != Key_Left &&
-            key != Key_Right && key != Key_Pause && key != K_PAUSE) Key_Fire = key;
+        if (Key_Down != key && Key_Up != key && Key_Left != key &&
+            Key_Right != key && Key_Pause != key && key != K_PAUSE) Key_Fire = key;
         break;
     case 6:
-        if (key != Key_Down && key != Key_Up && key != Key_Left &&
-            key != Key_Right && key != Key_Fire) Key_Pause = key;
+        if (Key_Down != key && Key_Up != key && Key_Left != key &&
+            Key_Right != key && Key_Fire != key) Key_Pause = key;
         break;
     }
     ShowKeys();
@@ -1147,9 +1160,9 @@ UWORD KeyScreen(void)
     PalGroupInit();
     PalGroup[1].Pulse = TRUE;
     PalGroupLit(1);
+    cursor = 1;
     MorphPal(0, 255, 4, MenuPal);
 
-    cursor = 1;
     delay = 0;
     exit = 0;
     while (exit == 0) {
@@ -1158,8 +1171,7 @@ UWORD KeyScreen(void)
         if (KEY[K_ESC] == TRUE) exit = 9;
         if (fire == TRUE && cursor == 7) exit = cursor;
 
-        if (delay != 0) delay--;
-        else {
+        if (delay == 0) {
             if (dir == PLAYERUP && cursor > 1) {
                 SoundPlayQuiet(MENU_SOUND);
                 PalGroup[cursor].Pulse = FALSE;
@@ -1183,6 +1195,7 @@ UWORD KeyScreen(void)
                 ShowKeys();
             }
         }
+        else delay--;
         WaitTimer();
         PalGroupCycle();
     }
@@ -1246,8 +1259,7 @@ UWORD OptionsScreen(void)
             delay = 8;
         }
 
-        if (delay != 0) delay--;
-        else {
+        if (delay == 0) {
             if (dir == PLAYERUP && cursor > 1) {
                 SoundPlayQuiet(MENU_SOUND);
                 PalGroup[cursor+1].Pulse = FALSE;
@@ -1267,6 +1279,7 @@ UWORD OptionsScreen(void)
                 delay = 8;
             }
         }
+        else delay--;
         WaitTimer();
         PalGroupCycle();
     }
@@ -1282,9 +1295,7 @@ void Options(void)
     UWORD r;
 
     ReadConfig();
-    for (;;) {
-        r = OptionsScreen();
-        if (r == 5 || r == 9) break;
+    while ((r = OptionsScreen()) != 5 && r != 9) {
         switch (r) {
         case 1:
             AudioScreen();
@@ -1508,28 +1519,28 @@ void LoadHiScores(char *name)
     if (fp == NULL) {
         strcpy(HiScores[0].name, ".....");
         HiScores[0].score = 0;
-        HiScores[0].kills = 0;
         HiScores[0].level = 0;
+        HiScores[0].kills = 0;
         strcpy(HiScores[0].time, "0:00:00");
         strcpy(HiScores[1].name, ".....");
         HiScores[1].score = 0;
-        HiScores[1].kills = 0;
         HiScores[1].level = 0;
+        HiScores[1].kills = 0;
         strcpy(HiScores[1].time, "0:00:00");
         strcpy(HiScores[2].name, ".....");
         HiScores[2].score = 0;
-        HiScores[2].kills = 0;
         HiScores[2].level = 0;
+        HiScores[2].kills = 0;
         strcpy(HiScores[2].time, "0:00:00");
         strcpy(HiScores[3].name, ".....");
         HiScores[3].score = 0;
-        HiScores[3].kills = 0;
         HiScores[3].level = 0;
+        HiScores[3].kills = 0;
         strcpy(HiScores[3].time, "0:00:00");
         strcpy(HiScores[4].name, ".....");
         HiScores[4].score = 0;
-        HiScores[4].kills = 0;
         HiScores[4].level = 0;
+        HiScores[4].kills = 0;
         strcpy(HiScores[4].time, "0:00:00");
     } else {
         for (i = 0; i < 5; i++) fread(&HiScores[i], sizeof(HISCORE), 1, fp);
@@ -1562,7 +1573,7 @@ WORD HiScoreInsert(UDWORD score)
     pos = -1;
     found = FALSE;
     i = 0;
-    while (!found && i < 5) {
+    while (found == FALSE && i < 5) {
         if (score > HiScores[i].score) {
             found = TRUE;
             pos = i;
@@ -1832,8 +1843,8 @@ void HiScoreEnterName(UWORD rank)
     UWORD y;
     WORD  i;
 
-    strcpy(name, "&&&&&");
     y = rank * 64 + 128;
+    strcpy(name, "&&&&&");
     EnterName(name, 64, y, 5);
     SoundPlayQuiet(36);
     name[6] = 0;                            // past the terminator EnterName wrote: harmless
@@ -2067,12 +2078,18 @@ void NetShowSelf(void)
     UWORD y;
     DWORD i;
     WORD  start;
+    BYTE  *name;
 
     memset(NetLine, ' ', 34);
     NetLine[34] = 0;
-    for (i = 0; NET_Player_Name[i] != 0; i++) NetLine[i] = NET_Player_Name[i];
+    name = NET_Player_Name;
+    i = 0;
+    while (name[i] != 0) {
+        NetLine[i] = name[i];
+        i++;
+    }
     y = NetSlot * 64 + 96;
-    if (NET_Player_Name[0] != 0) {
+    if (name[0] != 0) {
         strcpy(digits, "0000000");
         itoa(NET_Player_Score, num, 10);
         strcat(digits, num);
@@ -2116,7 +2133,11 @@ void NetShowNextPlayer(void)
     y = NetSlot * 64 + 96;
     if (NETIsPlayer(NetSlot - 1)) {
         name = NETGetPlayerName(NetSlot - 1);
-        for (i = 0; name[i] != 0; i++) NetLine[i] = name[i];
+        i = 0;
+        while (name[i] != 0) {
+            NetLine[i] = name[i];
+            i++;
+        }
         if (name[0] != 0) {
             strcpy(digits, "0000000");
             itoa(NETGetPlayerScore(NetSlot - 1), num, 10);
@@ -2157,7 +2178,11 @@ void NetShowNextSlot(void)
     y = NetSlot * 64 + 96;
     if (NETIsPlayer(NetSlot)) {
         name = NETGetPlayerName(NetSlot);
-        for (i = 0; name[i] != 0; i++) NetLine[i] = name[i];
+        i = 0;
+        while (name[i] != 0) {
+            NetLine[i] = name[i];
+            i++;
+        }
         if (name[0] != 0) {
             strcpy(digits, "0000000");
             itoa(NETGetPlayerScore(NetSlot), num, 10);
@@ -2190,8 +2215,8 @@ BOOL NetSlotsTaken(void)
 
     NET_Player_Type = NET_SPECTATOR;
     NET_Player_Name[0] = 0;
-    ScreenPal = GPalette;
     NetSlot = 0;
+    ScreenPal = GPalette;
     CopyPal(MenuPal1, GPalette, 0, 0, 256);
     PalGroup[2].Pulse = TRUE;
     NetMessage("ZOOP SLOTS TAKEN");

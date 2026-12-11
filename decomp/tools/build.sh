@@ -20,8 +20,8 @@ mkdir -p "$here/build"
 if [ -n "$WATCOM10" ]; then
 	# DOS wants 8.3 names: zoop_data.c -> ZOOPDATA.CPP
 	dos=$(echo "$base" | tr -d _ | cut -c1-8 | tr a-z A-Z)
-	work=$here/build/w10
-	rm -rf "$work"; mkdir -p "$work"
+	work=$(mktemp -d "$here/build/w10.XXXXXX")
+	trap 'rm -rf "$work"' EXIT
 	cp "$here/src/zoop.h" "$work/ZOOP.H"
 	cp "$src" "$work/$dos.CPP"
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 300 dosbox -noconsole \

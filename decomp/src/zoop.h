@@ -941,8 +941,11 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #include "compat.h"
 #endif
 
-// Watcom 10.0 C has no inline keyword: the original expands BoxCol by hand
-#if defined(__WATCOMC__) && __WATCOMC__ < 1100
+// inline functions: the original is C++ (wpp386 inlines these); Watcom 10.0's
+// C compiler has no inline keyword
+#if defined(__cplusplus)
+#define INLINE inline
+#elif defined(__WATCOMC__) && __WATCOMC__ < 1100
 #define INLINE
 #else
 #define INLINE __inline
@@ -1103,6 +1106,7 @@ void MenuGraphicUpdate(void);                                 // 1eb14
 void LevelDialSetup(void);                                    // 1eb28
 void LevelDialNext(void);                                     // 1ec34
 void LevelDialPrev(void);                                     // 1edf0
+void WaitEscFireEnter(void);                                  // 1efac (not called)
 void LogoLetterPlace(DWORD x, DWORD y, WORD *cells, DWORD first, DWORD count); // 1efd4
 void LogoPlace(void);                                         // 1f06c
 void LogoMove(void);                                          // 1f23c
@@ -1113,11 +1117,11 @@ void FadeToColor(UBYTE r, UBYTE g, UBYTE b);                  // 1f7dc
 void AudioScreen(void);                                       // 1f818
 void DifficultyShow(void);                                    // 1ff84
 void DifficultyShowNow(void);                                 // 1fffc
-UWORD PlayModeScreen(WORD mode);                              // 2007c
+WORD PlayModeScreen(WORD mode);                               // 2007c
 void ShowControl(void);                                       // 20474
 WORD KeyFrame(UWORD key);                                     // 205e4
 void ShowKeys(void);                                          // 20628
-void KeyRedefine(UWORD which);                                // 206fc
+void KeyRedefine(WORD which);                                 // 206fc
 void ReadConfig(void);                                        // 20988
 void WriteConfig(void);                                       // 20a6c
 UWORD KeyScreen(void);                                        // 20b00

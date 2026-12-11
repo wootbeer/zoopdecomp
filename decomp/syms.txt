@@ -42,7 +42,7 @@
 00010ff8 BlackPal
 0001105c SetPal
 000110fc SetForFadeOut
-00011130 CopyPal
+00011130 CopyPal 58
 00011188 FillPal
 000111dc SetPalSeg
 00011280 MorphPalStep
@@ -62,7 +62,6 @@
 0001235c BACKRefresh
 000123d8 BACKMapRefresh 3c
 00012548 SPRITEUpdateBuffer2 140
-00012688 FONTImprint 6d
 000126f8 MAPRefresh
 00012848 NET_Update
 00012870 GRAPHICUpdate 3e
@@ -70,7 +69,8 @@
 000128d4 GRAPHICUpdateNotVisible 8
 000128dc SPRITEUpdate 12
 000128f0 PANELUpdate
-00012e14 FONTUpdate
+00012e14 FONTUpdate 10
+00012e24 FONTImprint 14     # entry; its loop body is at 0x12688, after SPRITEUpdateBuffer2
 00012e38 GLineSetup
 00012e60 GSetup
 00013088 NetSetName
@@ -427,7 +427,8 @@
 0001eb14 MenuGraphicUpdate
 0001eb28 LevelDialSetup
 0001ec34 LevelDialNext
-0001edf0 LevelDialPrev
+0001edf0 LevelDialPrev        1bc
+0001efac WaitEscFireEnter
 0001efd4 LogoLetterPlace
 0001f06c LogoPlace
 0001f23c LogoMove

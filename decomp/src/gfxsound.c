@@ -39,7 +39,37 @@ void PCXImageDecode(PCXIMAGE *p, UBYTE *buf, UDWORD len)
 {
     UDWORD i;
 
-    for (i = 0; i < len; i++) buf[i] ^= 0xaa;
+    for (i = 0; i < len; i++) buf[i] = buf[i] ^ 0xaa;
+}
+
+// 0x1033c PCXIMAGE::ReadLine: RLE decode one line of linebytes bytes.
+// Inline (C++): expanded in ReadImage; the out-of-line copy in the exe is
+// never called.
+INLINE void PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp)
+{
+    UDWORD x;
+    UWORD c;
+    DWORD count;
+
+    x = 0;
+    do {
+        c = fgetc(fp) ^ 0xaa;
+        if ((c & 0xc0) == 0xc0) {
+            count = c & 0x3f;
+            c = fgetc(fp) ^ 0xaa;
+            while (count--) dest[x++] = c;
+        }
+        else dest[x++] = c;
+    } while (x < p->linebytes);
+}
+
+// 0x1026c PCXIMAGE::ReadImage. Inline, expanded in Load; the out-of-line
+// copy is never called.
+INLINE void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
+{
+    UWORD y;
+
+    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + p->width * y, fp);
 }
 
 // 0x10034 PCXIMAGE::Load: read a 256 colour .imx into buf (width x height,
@@ -79,37 +109,8 @@ BOOL PCXImageLoad(PCXIMAGE *p, char *name, UBYTE *buf)
     return TRUE;
 }
 
-// 0x1026c PCXIMAGE::ReadImage (inlined in Load, no other caller)
-void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
-{
-    UWORD y;
-
-    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + p->width * y, fp);
-}
-
-// 0x1033c PCXIMAGE::ReadLine: RLE decode one line of linebytes bytes
-// (inlined in ReadImage, no other caller)
-void PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp)
-{
-    UDWORD x;
-    UWORD c;
-    DWORD count;
-
-    x = 0;
-    do {
-        c = fgetc(fp) ^ 0xaa;
-        if ((c & 0xc0) == 0xc0) {
-            count = c & 0x3f;
-            c = fgetc(fp) ^ 0xaa;
-            while (count--) dest[x++] = c;
-        }
-        else dest[x++] = c;
-    } while (x < p->linebytes);
-}
-
-
 //===========================================================================
-// GFX: gfx\zoop.out (format in gfxsound_drv.notes.md)
+// GFX: gfx\zoop.out (format in notes/gfxsound.md)
 //===========================================================================
 
 // 0x103ac Skip n bytes
@@ -277,7 +278,8 @@ void SoundInit(void)
     }
     AIL_vmm_lock(wavelib, FILE_size("sfx\\zoop.wvl"));
     AIL_create_wave_synthesizer(SoundDig, SoundMdi, wavelib, 16);
-    for (i = 0; i < 16; i++) SoundSeq[i] = AIL_allocate_sequence_handle(SoundMdi);
+    SoundSeq[0] = AIL_allocate_sequence_handle(SoundMdi);       // music
+    for (i = 0; i < 15; i++) SoundSeq[i + 1] = AIL_allocate_sequence_handle(SoundMdi);   // effects
     SoundCount = 0;
 }
 
@@ -301,20 +303,21 @@ void SoundPlay(UWORD n)
     UWORD i;
     BOOL found;
 
-    if (SoundInstalled == FALSE || SoundFx == FALSE) return;
-    se = &SoundTable[n];
-    found = FALSE;
-    for (i = 0; i < 15; i++) {
-        if (AIL_sequence_status(SoundSeq[i + 1]) == SEQ_DONE) {
-            found = TRUE;
-            se->seq = SoundSeq[i + 1];
-            break;
+    if (SoundInstalled == TRUE && SoundFx == TRUE) {
+        se = &SoundTable[n];
+        found = FALSE;
+        for (i = 0; i < 15; i++) {
+            if (AIL_sequence_status(SoundSeq[i + 1]) == SEQ_DONE) {
+                found = TRUE;
+                se->seq = SoundSeq[i + 1];
+                break;
+            }
         }
-    }
-    if (found) {
-        AIL_init_sequence(se->seq, se->data, se->seqnum);
-        AIL_set_sequence_volume(se->seq, 120, 0);
-        AIL_start_sequence(se->seq);
+        if (found) {
+            AIL_init_sequence(se->seq, se->data, se->seqnum);
+            AIL_set_sequence_volume(se->seq, 120, 0);
+            AIL_start_sequence(se->seq);
+        }
     }
 }
 
@@ -325,42 +328,52 @@ void SoundPlayQuiet(UWORD n)
     UWORD i;
     BOOL found;
 
-    if (SoundInstalled == FALSE || SoundFx == FALSE) return;
-    se = &SoundTable[n];
-    found = FALSE;
-    for (i = 0; i < 15; i++) {
-        if (AIL_sequence_status(SoundSeq[i + 1]) == SEQ_DONE) {
-            found = TRUE;
-            se->seq = SoundSeq[i + 1];
-            break;
+    if (SoundInstalled == TRUE && SoundFx == TRUE) {
+        se = &SoundTable[n];
+        found = FALSE;
+        for (i = 0; i < 15; i++) {
+            if (AIL_sequence_status(SoundSeq[i + 1]) == SEQ_DONE) {
+                found = TRUE;
+                se->seq = SoundSeq[i + 1];
+                break;
+            }
         }
-    }
-    if (found) {
-        AIL_init_sequence(se->seq, se->data, se->seqnum);
-        AIL_set_sequence_volume(se->seq, 38, 0);
-        AIL_start_sequence(se->seq);
+        if (found) {
+            AIL_init_sequence(se->seq, se->data, se->seqnum);
+            AIL_set_sequence_volume(se->seq, 38, 0);
+            AIL_start_sequence(se->seq);
+        }
     }
 }
 
 // 0x10b4c (not called)
 void SoundStop(UWORD n)
 {
+    SOUNDENTRY *se;
+
     if (SoundInstalled == FALSE) return;
-    AIL_stop_sequence(SoundTable[n].seq);
+    se = &SoundTable[n];
+    AIL_stop_sequence(se->seq);
 }
 
 // 0x10b80 (not called)
 void SoundEnd(UWORD n)
 {
+    SOUNDENTRY *se;
+
     if (SoundInstalled == FALSE) return;
-    AIL_end_sequence(SoundTable[n].seq);
+    se = &SoundTable[n];
+    AIL_end_sequence(se->seq);
 }
 
 // 0x10bb4 (not called)
 void SoundResume(UWORD n)
 {
+    SOUNDENTRY *se;
+
     if (SoundInstalled == FALSE) return;
-    AIL_resume_sequence(SoundTable[n].seq);
+    se = &SoundTable[n];
+    AIL_resume_sequence(se->seq);
 }
 
 // 0x10be8 Restart the music channel with sound n

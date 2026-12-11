@@ -351,17 +351,17 @@ void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
             if((i>=st*3) && (i<=en*3)) {
                 for(sp=0;sp<speed;sp++) {
                     if(GPalette[i]!=palette[i]) {
-                        if(GPalette[i]<palette[i]) GPalette[i]++;
+                        if(palette[i]>GPalette[i]) GPalette[i]++;
                         else GPalette[i]--;
                         done=FALSE;
                         }
                     if(GPalette[i+1]!=palette[i+1]) {
-                        if(GPalette[i+1]<palette[i+1]) GPalette[i+1]++;
+                        if(palette[i+1]>GPalette[i+1]) GPalette[i+1]++;
                         else GPalette[i+1]--;
                         done=FALSE;
                         }
                     if(GPalette[i+2]!=palette[i+2]) {
-                        if(GPalette[i+2]<palette[i+2]) GPalette[i+2]++;
+                        if(palette[i+2]>GPalette[i+2]) GPalette[i+2]++;
                         else GPalette[i+2]--;
                         done=FALSE;
                         }
@@ -602,7 +602,7 @@ void WorkoutLine(SPRITE *s,UWORD x1,UWORD y1,UWORD x2,UWORD y2)
     else {
         xInc=xDiff/(yDiff>>16); yInc=1L<<16;
         }
-    if (x2 < x1) xInc= -xInc;
+    if (x1 > x2) xInc= -xInc;
     if (y2 < y1) yInc= -yInc;
     x=((DWORD) x1) << 16;  y=((DWORD) y1) << 16;
     x+=xInc; y+=yInc;
@@ -987,7 +987,8 @@ void SPRITEUpdateBuffer2(void)
 
 //---------------------------------------------------------------------------
 
-// body at 0x12688; no entry of its own: FONTUpdate (0x12e14) jumps into it
+// 0x12e24 entry, body at 0x12688 (Watcom 10 placed the entry after FONTUpdate,
+// which falls through into it)
 // Imprint font sprites onto all buffers
 void FONTImprint(void)
 {
@@ -1119,7 +1120,7 @@ void PANELUpdate(void)
 
 // Fixed font update (same as sprite but leaves imprint of image)
 
-// 0x12e14 (FONTImprint is inlined at 0x12e24 and jumps into its body at 0x12688)
+// 0x12e14 (falls through into FONTImprint's entry at 0x12e24)
 void FONTUpdate()
 {
   	MAPRefresh();
@@ -1440,7 +1441,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
+			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1464,7 +1465,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
+			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1487,7 +1488,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
+			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1510,7 +1511,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
+			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1583,7 +1584,7 @@ void FindNumBombs()
 //===========================================================================
 
 // inline in the original (no copy in the exe)
-static DWORD RandQuad()
+static INLINE DWORD RandQuad()
 {
   	DWORD q = rand() & 63;
 
@@ -1599,7 +1600,7 @@ static DWORD RandQuad()
 //---------------------------------------------------------------------------
 
 // inline in the original (no copy in the exe)
-static DWORD RandLine()
+static INLINE DWORD RandLine()
 {
   return( rand() & 3 );
 }
@@ -1714,7 +1715,7 @@ void CreateEnemy()
 
 		if(rquad==0 || rquad==2) maxl=3;  //top or bottom - 2
 		else maxl=6; //left or right - 2
-		while(GLine[quadline-1].count >= maxl) {
+		while(maxl <= GLine[quadline-1].count) {
 			rquad = RandQuad();
   			rline = RandLine();
   			quadline=(rquad*4)+rline+1;
@@ -2320,7 +2321,7 @@ void ScoreFly(WORD x,WORD y)
 
 	FlyScr=SPRITEGetFree();
 	fl=&GSprite[FlyScr];
-  	fl->id=SCORE100+Accum-1;
+  	fl->id=Accum+SCORE100-1;
   	fl->walk=FALSE;
   	fl->fly=TRUE;
   	fl->line=-1;
@@ -2538,7 +2539,7 @@ void ExplodeBomb1(WORD sx,WORD sy)
 				e->ymov=0;
 				SPRITENewAnim(i,0,0);
         		LastLineKill=e->line;
-				if(e->line==HoldLine) {
+				if(HoldLine==e->line) {
 					if(AppearCount > 16) AppearCount=16;
 					}
 
@@ -2665,7 +2666,7 @@ void AddBlockToLine( DWORD rcolor, DWORD rquad, DWORD rline )
 		}
 	if(Cline>11) {
     	xpos=0;
-    	ypos=160+(rline<<5);
+    	ypos=(rline<<5) + 160;
     	mx=32; my=0;
 		//Cline=15-(Cline-12);
 		}
@@ -2706,7 +2707,7 @@ void NETShowReceived( DWORD Target )
 
 	spr = SPRITEGetFree();
 	s = &GSprite[ spr ];
- 	s->id = NETCROSS + Target;
+ 	s->id = Target + NETCROSS;
  	s->line=-1;
  	s->walk=FALSE;
  	s->fly=FALSE;
@@ -3157,7 +3158,7 @@ void NETChooseType()
 
 	spr = SPRITEGetFree();
 	s = &GSprite[ spr ];
- 	s->id = NETCROSSFLASH + r;
+ 	s->id = r + NETCROSSFLASH;
  	s->line=-1;
  	s->walk=FALSE;
  	s->fly=FALSE;
@@ -3198,7 +3199,7 @@ void NETChooseSend()
 
 	spr = SPRITEGetFree();
 	s = &GSprite[ spr ];
- 	s->id = NETCROSS + NETTARGETTYPE;
+ 	s->id = NETTARGETTYPE + NETCROSS;
  	s->line=-1;
  	s->walk=FALSE;
  	s->fly=FALSE;
@@ -3213,7 +3214,7 @@ void NETChooseSend()
 
 	spr = SPRITEGetFree();
 	s = &GSprite[ spr ];
- 	s->id = NETCROSS + NETTARGETTYPE;
+ 	s->id = NETTARGETTYPE + NETCROSS;
  	s->line=-1;
  	s->walk=FALSE;
  	s->fly=FALSE;
@@ -3228,7 +3229,7 @@ void NETChooseSend()
 
 	spr = SPRITEGetFree();
 	s = &GSprite[ spr ];
- 	s->id = NETCROSS + NETTARGETTYPE;
+ 	s->id = NETTARGETTYPE + NETCROSS;
  	s->line=-1;
  	s->walk=FALSE;
  	s->fly=FALSE;
@@ -3243,7 +3244,7 @@ void NETChooseSend()
 
 	spr = SPRITEGetFree();
 	s = &GSprite[ spr ];
- 	s->id = NETCROSS + NETTARGETTYPE;
+ 	s->id = NETTARGETTYPE + NETCROSS;
  	s->line=-1;
  	s->walk=FALSE;
  	s->fly=FALSE;
@@ -3784,7 +3785,7 @@ UWORD GPlayerCollision(void)
             if (GSprite[cl].id <= COLOR4 && GSprite[cl].id != PID && pl->id != BOMB2 && pl->id != BOMB1) {
                 HitSpr = SPRITEGetFree();
                 hit = &GSprite[HitSpr];
-                hit->id = COLORHIT1 + GSprite[cl].id;
+                hit->id = GSprite[cl].id + COLORHIT1;
                 hit->walk = FALSE;
                 hit->fly = FALSE;
                 hit->line = -1;
@@ -4598,7 +4599,7 @@ void ScoreTrack(void)
     spin = FALSE;
     for (i = 0; i < 7; i++) {
         if (GSprite[Score[i]].anim == 1) {
-            GSprite[Score[i]].id = DIGIT0 + Digit[i];
+            GSprite[Score[i]].id = Digit[i] + DIGIT0;
             SPRITENewAnim(Score[i], 2, 0);
             spin = TRUE;
         }
@@ -4619,7 +4620,7 @@ void ScoreTrack(void)
     while (i < 7) {
         Digit[i] = tmp[dp++] - 48;
         if (Digit[i] != ODigit[i] || RollOn == TRUE) {
-            GSprite[Score[i]].id = DIGIT0 + ODigit[i];
+            GSprite[Score[i]].id = ODigit[i] + DIGIT0;
             SPRITENewAnim(Score[i], 1, 0);
             ODigit[i] = Digit[i];
             RollOn = TRUE;
@@ -4648,7 +4649,7 @@ void KillsTrack(void)
     spin = FALSE;
     for (i = 0; i < 4; i++) {
         if (GSprite[SKill[i]].anim == 1) {
-            GSprite[SKill[i]].id = DIGIT0 + KDigit[i];
+            GSprite[SKill[i]].id = KDigit[i] + DIGIT0;
             SPRITENewAnim(SKill[i], 2, 0);
             spin = TRUE;
         }
@@ -4671,7 +4672,7 @@ void KillsTrack(void)
     while (i < 4) {
         KDigit[i] = tmp[dp++] - 48;
         if ((KDigit[i] != KODigit[i]) || RollOn == TRUE) {
-            GSprite[SKill[i]].id = DIGIT0 + KODigit[i];
+            GSprite[SKill[i]].id = KODigit[i] + DIGIT0;
             SPRITENewAnim(SKill[i], 1, 0);
             KODigit[i] = KDigit[i];
             RollOn = TRUE;
@@ -4697,7 +4698,7 @@ void LevelsTrack(void)
     spin = FALSE;
     for (i = 0; i < 2; i++) {
         if (GSprite[SLevel[i]].anim == 1) {
-            GSprite[SLevel[i]].id = DIGIT0 + LDigit[i];
+            GSprite[SLevel[i]].id = LDigit[i] + DIGIT0;
             SPRITENewAnim(SLevel[i], 2, 0);
             spin = TRUE;
         }
@@ -4715,7 +4716,7 @@ void LevelsTrack(void)
     while (i < 2) {
         LDigit[i] = tmp[dp++] - 48;
         if (LDigit[i] != LODigit[i]) {
-            GSprite[SLevel[i]].id = DIGIT0 + LODigit[i];
+            GSprite[SLevel[i]].id = LODigit[i] + DIGIT0;
             SPRITENewAnim(SLevel[i], 1, 0);
             LODigit[i] = LDigit[i];
         }
@@ -4797,7 +4798,7 @@ void NetSpriteSetup(void)
         NET_Name_Sprite[i] = fs;
         GSprite[fs].active = TRUE;
         GSprite[fs].y = 448;
-        GSprite[fs].x = 48 + p;
+        GSprite[fs].x = p + 48;
         NET_Name_Posx[i] = 48 + p;
         GSprite[fs].id = NETFONT;
         GSprite[fs].walk = FALSE;
@@ -4976,8 +4977,8 @@ void HorzCopy(WORD x,WORD y,WORD w,WORD h)
 	for(i=tstart;i<=tend;i++) {
 		m1->phase=1;
 		m2->phase=1;
-		m1++;
 		m2++;
+		m1++;
 		}
 }
 
@@ -5186,7 +5187,7 @@ void ShuffleOff(void)
 		if(GLine[Cline].count > 0) SoundPlay(40);
 
 		while(GLine[Cline].count > 0) {
-			Spr=LastOnLine(Cline+1);
+			Spr=LastOnLine(1+Cline);
 			if(Spr!=0) {
 				s=&GSprite[Spr];
 				s->id=EXPLODE;
