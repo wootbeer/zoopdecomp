@@ -42,35 +42,7 @@ void PCXImageDecode(PCXIMAGE *p, UBYTE *buf, UDWORD len)
     for (i = 0; i < len; i++) buf[i] = buf[i] ^ 0xaa;
 }
 
-// 0x1033c PCXIMAGE::ReadLine: RLE decode one line of linebytes bytes.
-// Inline (C++): expanded in ReadImage; the out-of-line copy in the exe is
-// never called.
-INLINE void PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp)
-{
-    UDWORD x;
-    UWORD c;
-    DWORD count;
 
-    x = 0;
-    do {
-        c = fgetc(fp) ^ 0xaa;
-        if ((c & 0xc0) == 0xc0) {
-            count = c & 0x3f;
-            c = fgetc(fp) ^ 0xaa;
-            while (count--) dest[x++] = c;
-        }
-        else dest[x++] = c;
-    } while (x < p->linebytes);
-}
-
-// 0x1026c PCXIMAGE::ReadImage. Inline, expanded in Load; the out-of-line
-// copy is never called.
-INLINE void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
-{
-    UWORD y;
-
-    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + p->width * y, fp);
-}
 
 // 0x10034 PCXIMAGE::Load: read a 256 colour .imx into buf (width x height,
 // no padding) and its palette, scaled to 0-63, into p->palette
@@ -107,6 +79,35 @@ BOOL PCXImageLoad(PCXIMAGE *p, char *name, UBYTE *buf)
 
     fclose(fp);
     return TRUE;
+}
+
+// 0x1026c PCXIMAGE::ReadImage. Expanded in Load; this copy is never called.
+void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
+{
+    UWORD y;
+
+    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + p->width * y, fp);
+}
+
+// 0x1033c PCXIMAGE::ReadLine: RLE decode one line of linebytes bytes.
+// Expanded in ReadImage (-oe inlines calls that come before the
+// definition); this copy is never called.
+void PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp)
+{
+    UDWORD x;
+    UWORD c;
+    DWORD count;
+
+    x = 0;
+    do {
+        c = fgetc(fp) ^ 0xaa;
+        if ((c & 0xc0) == 0xc0) {
+            count = c & 0x3f;
+            c = fgetc(fp) ^ 0xaa;
+            while (count--) dest[x++] = c;
+        }
+        else dest[x++] = c;
+    } while (x < p->linebytes);
 }
 
 //===========================================================================

@@ -41,9 +41,13 @@ Tools
 Compiler
 --------
 The run-time banner in the exe says WATCOM C/C++32 1988-1994, so 10.0.  
-The game was compiled as C++, with `wpp386 -5r -s -oxat -zp4`.
+The game was compiled as C++, with `wpp386 -5r -s -oxate -zp4`.
 The giveaway is byte tests: `if (SoundInstalled == FALSE)` is `cmp byte ptr [x], 0` from wcc386 but `xor eax, eax / mov al, [x] / test eax, eax` from wpp386, which is what the exe has.
 `-5r` (Pentium scheduling) shows in read-modify-writes done through a register.
+`-oe` (inline user functions) shows in a quirk of 10.0: a call that comes before the callee's definition in the file is expanded inline,
+the definition is then compiled as a normal function and later calls call it. So PANELUpdate has ScoreTrack, KillsTrack and LevelsTrack expanded
+while copies of them sit further on, and the source keeps the original function order for that to happen.
+Functions with no copy in the exe (BoxCol, RandQuad, RandLine) were `inline` and are `static INLINE` here.
 The sources stay C that is also valid C++ (casts on `malloc`, no C-only constructs), so the port builds as C and `tools/build.sh` builds them as C++.
 `match.py` reads Watcom's C++ names (`W?name$n(...)`), and branches to other functions count as matching when they go to the same function, since those addresses depend on the sizes of everything in between.
 
@@ -63,14 +67,13 @@ Byte-identical functions with WATCOM 10.0 (`tools/build.sh src/FILE.c`):
 
 | Module      | Matching |
 |-------------|----------|
-| zoop.c      | 79 / 130 |
+| zoop.c      | 81 / 130 |
 | front.c     | 26 / 53  |
-| gfxsound.c  | 18 / 22  |
+| gfxsound.c  | 18 / 24  |
 
 What is left:
 - `xor ah, ah` emitted before `and al, N` instead of after, in about 15 functions
 - stack slot order of locals
-- functions the original both inlines and keeps out-of-line copies of (PANELUpdate, GMorphPal)
 - `imul` for `i * 65536` where the original has `shl` (Copy2Svga); 10.0a or another patch level may differ here
 
 The CD is "10.0 Limited Availability"; some of these may come from a slightly different release.
