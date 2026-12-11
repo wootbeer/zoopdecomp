@@ -2,6 +2,8 @@
 
 usage: python match.py GLOAD.EXE MODULE.OBJ [function...] [-v]
 
+Extra symbol files can be listed in ZOOP_SYMS (separated by : on Linux).
+
 Functions are found by name in the OBJ and by address in decomp/syms.txt.
 Bytes covered by a relocation on either side are not compared (their targets
 are checked by the instruction diff with -v). Prints one line per function:
@@ -19,7 +21,8 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 def load_syms():
     syms = {}
-    for line in open(os.path.join(here, '..', 'syms.txt')):
+    files = [os.path.join(here, '..', 'syms.txt')] + [f for f in os.environ.get('ZOOP_SYMS', '').split(os.pathsep) if f]
+    for line in (l for f in files for l in open(f)):
         line = line.split('#')[0].split()
         if len(line) >= 2:
             syms[line[1]] = (int(line[0], 16), int(line[2], 16) if len(line) > 2 else None)
