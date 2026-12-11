@@ -56,3 +56,21 @@ Calling conventions seen in the exe:
 - Game functions: Watcom register calling, arguments in EAX, EDX, EBX, ECX, callee saves what it uses
 - AIL functions: `cdecl`, and the caller saves EBX too (10.0's cdecl modifies EAX, EBX, ECX, EDX)
 - The timer callback `tfunc` is `cdecl`
+
+Progress
+--------
+Byte-identical functions with WATCOM 10.0 (`tools/build.sh src/FILE.c`):
+
+| Module      | Matching |
+|-------------|----------|
+| zoop.c      | 79 / 130 |
+| front.c     | 26 / 53  |
+| gfxsound.c  | 18 / 22  |
+
+What is left:
+- `xor ah, ah` emitted before `and al, N` instead of after, in about 15 functions
+- stack slot order of locals
+- functions the original both inlines and keeps out-of-line copies of (PANELUpdate, GMorphPal)
+- `imul` for `i * 65536` where the original has `shl` (Copy2Svga); 10.0a or another patch level may differ here
+
+The CD is "10.0 Limited Availability"; some of these may come from a slightly different release.
