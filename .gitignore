@@ -34,3 +34,4 @@ decomp/ZOOP.OLD
 
 # Compilers are not part of the repo, use your own
 decomp/watcom/
+decomp/tools/w10setup/wunpack

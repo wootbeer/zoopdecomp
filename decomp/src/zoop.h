@@ -348,10 +348,17 @@ struct SVGA                         // size 0x60 (96), from the next global
     UBYTE   unk_5e[2];              // +0x5e
 };
 
+// AIL handles
+typedef struct AIL_MDI_DRIVER *HMDIDRIVER;
+typedef struct AIL_DIG_DRIVER *HDIGDRIVER;
+typedef struct AIL_SEQUENCE   *HSEQUENCE;
+typedef struct AIL_WAVE_SYNTH *HWAVE;
+typedef DWORD                 HTIMER;
+
 // Sound table entry (sound.cpp, SoundLoad 0x10968)
 struct SOUNDENTRY                   // size 0x0c (12)
 {
-    void    *seq;                   // +0x00 HSEQUENCE playing it, set by SoundPlay
+    HSEQUENCE seq;                  // +0x00 HSEQUENCE playing it, set by SoundPlay
     void    *data;                  // +0x04 file image (FILE_read)
     DWORD   seqnum;                 // +0x08 XMIDI sequence number
 };
@@ -417,11 +424,6 @@ typedef char zoop_size_meminfo[(sizeof(struct meminfo) == 48) ? 1 : -1];
 // modify EBX, so callers save it; the pragma gives OW2 the same behaviour.
 //===========================================================================
 
-typedef struct AIL_MDI_DRIVER *HMDIDRIVER;
-typedef struct AIL_DIG_DRIVER *HDIGDRIVER;
-typedef struct AIL_SEQUENCE   *HSEQUENCE;
-typedef struct AIL_WAVE_SYNTH *HWAVE;
-typedef DWORD                 HTIMER;
 
 #define SEQ_DONE        2           // AIL_sequence_status
 
@@ -937,6 +939,13 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #define GLINE(n)    GLine[n]                // GLine[] indexed by a sprite's line (may be out of range)
 #else
 #include "compat.h"
+#endif
+
+// Watcom 10.0 C has no inline keyword: the original expands BoxCol by hand
+#if defined(__WATCOMC__) && __WATCOMC__ < 1100
+#define INLINE
+#else
+#define INLINE __inline
 #endif
 
 //===========================================================================

@@ -2479,7 +2479,7 @@ void Event_Pause()
 //--New code: Standard box collision 11/9 jj----------------
 
 // inline in ZOOP.OLD; expanded in ExplodeBomb1
-static __inline BOOL BoxCol( DWORD b1xl, DWORD b1yl, DWORD b1xh, DWORD b1yh, DWORD b2xl, DWORD b2yl, DWORD b2xh, DWORD b2yh )
+static INLINE BOOL BoxCol( DWORD b1xl, DWORD b1yl, DWORD b1xh, DWORD b1yh, DWORD b2xl, DWORD b2yl, DWORD b2xh, DWORD b2yh )
 {
 	if( b1yl > b2yh ) return( FALSE );
 	if( b1yh < b2yl ) return( FALSE );

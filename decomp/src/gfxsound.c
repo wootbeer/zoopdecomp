@@ -170,7 +170,7 @@ BOOL GFXLoad(GFX *g, char *name)
 
     GFXSkip(g, 10);                             // "OUT-DATA", version
     GFXReadDword(g, &numobjs);
-    g->OBJList = malloc(numobjs * sizeof(OBJECT));
+    g->OBJList = (OBJECT *)malloc(numobjs * sizeof(OBJECT));
 
     for (o = 0; o < numobjs; o++) {
         // Only the first object's palette is kept (and nothing uses it)
@@ -185,7 +185,7 @@ BOOL GFXLoad(GFX *g, char *name)
         GFXFind(g, "FRAM");
         GFXSkip(g, 3);
         GFXReadDword(g, &numframes);
-        g->OBJList[o].FRMList = malloc(numframes * sizeof(UWORD));
+        g->OBJList[o].FRMList = (UWORD *)malloc(numframes * sizeof(UWORD));
         for (i = 0; i < numframes; i++) {
             GFXSkip(g, 14);
             GFXReadWord(g, &frame);
@@ -202,10 +202,10 @@ BOOL GFXLoad(GFX *g, char *name)
         g->OBJList[o].unk_00 = width;
         g->OBJList[o].unk_02 = height;
         GFXReadDword(g, &numgfx);
-        g->OBJList[o].GData = malloc(numgfx * sizeof(UBYTE *));
+        g->OBJList[o].GData = (UBYTE **)malloc(numgfx * sizeof(UBYTE *));
         for (i = 0; i < numgfx; i++) {
             GFXReadDword(g, &size);
-            g->OBJList[o].GData[i] = malloc(size);
+            g->OBJList[o].GData[i] = (UBYTE *)malloc(size);
             GFXRead(g, g->OBJList[o].GData[i], size);
         }
 
@@ -213,8 +213,8 @@ BOOL GFXLoad(GFX *g, char *name)
         GFXSkip(g, 8);
         GFXReadDword(g, &numanims);
         g->OBJList[o].numanims = numanims;
-        g->OBJList[o].ASpeed = malloc(numanims * sizeof(UWORD));
-        g->OBJList[o].AData = malloc(numanims * sizeof(ANIM *));
+        g->OBJList[o].ASpeed = (UWORD *)malloc(numanims * sizeof(UWORD));
+        g->OBJList[o].AData = (ANIM **)malloc(numanims * sizeof(ANIM *));
         for (a = 0; a < numanims; a++) {
             // Name, NUL terminated, padded to an even length
             len = 0;
@@ -223,7 +223,7 @@ BOOL GFXLoad(GFX *g, char *name)
 
             GFXReadWord(g, &g->OBJList[o].ASpeed[a]);
             GFXReadDword(g, &numsteps);
-            g->OBJList[o].AData[a] = malloc(numsteps * sizeof(ANIM));
+            g->OBJList[o].AData[a] = (ANIM *)malloc(numsteps * sizeof(ANIM));
             for (s = 0; s < numsteps; s++) {
                 GFXReadWord(g, &p1);
                 GFXReadWord(g, &p2);

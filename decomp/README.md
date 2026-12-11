@@ -11,9 +11,22 @@ Setup
 None of these are included, you need your own copies.
 - `GLOAD.EXE` from the game, in this folder (or set `ZOOP_EXE`)
 - `ZOOP.OLD` from the game CD, in this folder, for reference
-- Watcom C/C++ 10.0 in `watcom/` (or set `WATCOM10`), for byte matching
-- Open Watcom 2.0 (or set `WATCOM`), used until then to get close
-- Python 3 with capstone (`pip install capstone`)
+- Watcom C/C++ 10.0, unpacked from its CD with `tools/w10setup` (below), and `WATCOM10` set to it, for byte matching
+- DOSBox, which runs the 10.0 compiler
+- Open Watcom 2.0 (or set `WATCOM`), only to get close without 10.0
+- Python 3 with capstone and unicorn (`pip install capstone unicorn`)
+
+### Watcom C/C++ 10.0
+The compiler is not included. With the 10.0 CD (or its ISO extracted):
+
+    python3 tools/w10setup/install.py /path/to/cd /path/to/watcom10
+    export WATCOM10=/path/to/watcom10
+    tools/build.sh src/zoop.c
+
+`install.py` unpacks bin, binb, h and lib386 from the CD's install packs without running the installer.
+The packs are LZSS with Huffman coding (the same format as Open Watcom's `wpack`, which `wunpack.c` follows), but the 1994 tables were built with the CLIB `qsort` of the time,
+which orders equal keys differently from Open Watcom's, so `sortemu.py` runs the one in the CD's `NTSETUP.EXE` under unicorn to get the same code order.
+`wqsort.c` is Open Watcom's (Sybase Open Watcom Public License, see its header).
 
 Tools
 -----
@@ -28,6 +41,13 @@ Tools
 Compiler
 --------
 The run-time banner in the exe says WATCOM C/C++32 1988-1994, so 10.0.  
+The game was compiled as C++, with `wpp386 -5r -s -oxat -zp4`.
+The giveaway is byte tests: `if (SoundInstalled == FALSE)` is `cmp byte ptr [x], 0` from wcc386 but `xor eax, eax / mov al, [x] / test eax, eax` from wpp386, which is what the exe has.
+`-5r` (Pentium scheduling) shows in read-modify-writes done through a register.
+The sources stay C that is also valid C++ (casts on `malloc`, no C-only constructs), so the port builds as C and `tools/build.sh` builds them as C++.
+`match.py` reads Watcom's C++ names (`W?name$n(...)`), and branches to other functions count as matching when they go to the same function, since those addresses depend on the sizes of everything in between.
+
+
 Open Watcom 2.0 is a descendant and gets close (a few functions match already), but its register allocation and instruction choice differ in many places:
 it uses memory operands where 10.0 loads to a register first (`sub [GameClock], eax`), and it saves fewer registers around calls.
 So the byte match needs the real 10.0 compiler.

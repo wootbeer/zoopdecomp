@@ -29,19 +29,46 @@ def load_syms():
     return syms
 
 def clean(n):
+    # Watcom C++ mangles 'void f(int)' as W?f$n(i)v
+    if n.startswith('W?'): return n[2:].split('$')[0]
     if n.endswith('_'): n = n[:-1]
     if n.startswith('_'): n = n[1:]
     return n
 
-def insns(code, base, masked):
+BRANCH = ('call', 'jmp', 'ja', 'jae', 'jb', 'jbe', 'je', 'jne', 'jg', 'jge', 'jl', 'jle',
+          'jo', 'jno', 'js', 'jns', 'jp', 'jnp', 'jecxz', 'loop')
+
+def branches(code, base, lo, hi, where):
+    """{offset: (insn size, target name)} for direct branches leaving [lo, hi)"""
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    out = {}
+    for i in md.disasm(bytes(code), base):
+        if i.mnemonic in BRANCH and i.op_str.startswith('0x'):
+            t = int(i.op_str, 16)
+            if not lo <= t < hi:
+                out[i.address - base] = (i.size, where(t))
+    return out
+
+def insns(code, base, masked, targets={}):
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     out = []
-    for i in md.disasm(bytes(code), base):
+    for i in md.disasm(bytes(code), 0):
         t = '%s %s' % (i.mnemonic, i.op_str)
+        if i.address in targets:
+            t = '%s %s' % (i.mnemonic, targets[i.address][1])
         if any(i.address - base + k in masked for k in range(i.size)):
             t = i.mnemonic + ' <reloc>' if i.mnemonic in ('call', 'jmp') else t.split(',')[0] + ', <reloc>' if ',' in t else i.mnemonic + ' <reloc>'
         out.append(t)
     return out
+
+def obj_where(obj, o):
+    """name+offset of an offset in the OBJ code"""
+    best = max(((v, k) for k, v in obj.funcs.items() if v <= o), default=None)
+    return '%s+%#x' % (clean(best[1]), o - best[0]) if best else '%#x' % o
+
+def exe_where(addr):
+    best = max(((a, k) for k, (a, _) in SYMS.items() if a <= addr), default=None)
+    return '%s+%#x' % (best[1], addr - best[0]) if best else '%#x' % addr
 
 def compare(le, obj, name, addr, size, verbose):
     rng = obj.ranges()
@@ -60,7 +87,13 @@ def compare(le, obj, name, addr, size, verbose):
     for k in range(n):
         if addr + k in le.fixups:
             masked.update(range(k, k + 4))
-    # relative calls: compare later by target, mask the displacement
+    # branches to other functions: the same target, by name, counts as a match
+    tm = branches(mine, o, o, o + len(mine), lambda t: obj_where(obj, t))
+    to = branches(orig, addr, addr, addr + n, exe_where)
+    for k, (sz, t) in tm.items():
+        if k in to and to[k] == (sz, t):
+            d = 1 if sz == 2 else 4
+            masked.update(range(k + sz - d, k + sz))
     diff = 0
     L = max(len(mine), len(orig))
     for k in range(L):
@@ -71,7 +104,7 @@ def compare(le, obj, name, addr, size, verbose):
     status = 'OK' if diff == 0 and len(mine) == len(orig) else 'DIFF'
     line = '%-5s %-28s %5d/%-5d %s' % (status, name, diff, n, '' if len(mine) == len(orig) else '(ours %d bytes)' % len(mine))
     if verbose and status != 'OK':
-        a = insns(mine, 0, masked); b = insns(orig, 0, masked)
+        a = insns(mine, 0, masked, tm); b = insns(orig, 0, masked, to)
         line += '\n' + '\n'.join('    ' + l for l in difflib.unified_diff(b, a, 'original', 'ours', n=2, lineterm=''))
     return status, line
 
@@ -80,7 +113,7 @@ if __name__ == '__main__':
     verbose = '-v' in sys.argv
     le, funcs, _ = analyse(args[0]); obj = OMF(args[1])
     starts = sorted(funcs)
-    syms = load_syms()
+    syms = SYMS = load_syms()
     want = args[2:] or [clean(k) for k in sorted(obj.funcs, key=obj.funcs.get)]
     ok = tot = 0
     for name in want:
