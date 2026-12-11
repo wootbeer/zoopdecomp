@@ -25,16 +25,16 @@ extern "C" {
 #define cdecl
 #endif
 
-typedef int32_t  LONG;
-typedef uint32_t ULONG;
+typedef int32_t  S32;
+typedef uint32_t U32;
 
-typedef LONG HTIMER;
+typedef S32 HTIMER;
 typedef struct ail_mdi    *HMDIDRIVER;
 typedef struct ail_dig    *HDIGDRIVER;
 typedef struct ail_seq    *HSEQUENCE;
 typedef struct ail_synth  *HWAVESYNTH;
 
-typedef void (cdecl *AILTIMERCB)(ULONG user);
+typedef void (cdecl *AILTIMERCB)(U32 user);
 
 #define AIL_INIT_SUCCESS  0
 #define AIL_NO_INI_FILE   1
@@ -53,55 +53,55 @@ typedef void (cdecl *AILTIMERCB)(ULONG user);
 
 /* A wave library entry, as in ZOOP.WVL */
 typedef struct {
-	LONG  bank;
-	LONG  patch;
-	LONG  root_key;
-	ULONG file_offset;
-	ULONG size;
-	LONG  format;
-	ULONG flags;
-	LONG  playback_rate;
+	S32  bank;
+	S32  patch;
+	S32  root_key;
+	U32 file_offset;
+	U32 size;
+	S32  format;
+	U32 flags;
+	S32  playback_rate;
 } WAVE_ENTRY;
 
 void       cdecl AIL_startup(void);
 void       cdecl AIL_shutdown(void);
-LONG       cdecl AIL_set_preference(ULONG number, LONG value);
+S32       cdecl AIL_set_preference(U32 number, S32 value);
 
 HTIMER     cdecl AIL_register_timer(AILTIMERCB fn);
-ULONG      cdecl AIL_set_timer_user(HTIMER timer, ULONG user);
-void       cdecl AIL_set_timer_period(HTIMER timer, ULONG microseconds);
-void       cdecl AIL_set_timer_frequency(HTIMER timer, ULONG hertz);
+U32      cdecl AIL_set_timer_user(HTIMER timer, U32 user);
+void       cdecl AIL_set_timer_period(HTIMER timer, U32 microseconds);
+void       cdecl AIL_set_timer_frequency(HTIMER timer, U32 hertz);
 void       cdecl AIL_start_timer(HTIMER timer);
 void       cdecl AIL_stop_timer(HTIMER timer);
 void       cdecl AIL_release_timer_handle(HTIMER timer);
 void       cdecl AIL_release_all_timers(void);
 
-LONG       cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi);
-LONG       cdecl AIL_install_DIG_INI(HDIGDRIVER *dig);
+S32       cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi);
+S32       cdecl AIL_install_DIG_INI(HDIGDRIVER *dig);
 void       cdecl AIL_uninstall_MDI_driver(HMDIDRIVER mdi);
 void       cdecl AIL_uninstall_DIG_driver(HDIGDRIVER dig);
 
 HSEQUENCE  cdecl AIL_allocate_sequence_handle(HMDIDRIVER mdi);
 void       cdecl AIL_release_sequence_handle(HSEQUENCE seq);
-LONG       cdecl AIL_init_sequence(HSEQUENCE seq, void *start, LONG sequence_num);
+S32       cdecl AIL_init_sequence(HSEQUENCE seq, void *start, S32 sequence_num);
 void       cdecl AIL_start_sequence(HSEQUENCE seq);
 void       cdecl AIL_stop_sequence(HSEQUENCE seq);
 void       cdecl AIL_resume_sequence(HSEQUENCE seq);
 void       cdecl AIL_end_sequence(HSEQUENCE seq);
-void       cdecl AIL_set_sequence_volume(HSEQUENCE seq, LONG volume, LONG milliseconds);
-void       cdecl AIL_set_sequence_loop_count(HSEQUENCE seq, LONG loop_count);
-ULONG      cdecl AIL_sequence_status(HSEQUENCE seq);
+void       cdecl AIL_set_sequence_volume(HSEQUENCE seq, S32 volume, S32 milliseconds);
+void       cdecl AIL_set_sequence_loop_count(HSEQUENCE seq, S32 loop_count);
+U32      cdecl AIL_sequence_status(HSEQUENCE seq);
 
-HWAVESYNTH cdecl AIL_create_wave_synthesizer(HDIGDRIVER dig, HMDIDRIVER mdi, void *wave_lib, LONG polyphony);
+HWAVESYNTH cdecl AIL_create_wave_synthesizer(HDIGDRIVER dig, HMDIDRIVER mdi, void *wave_lib, S32 polyphony);
 void       cdecl AIL_destroy_wave_synthesizer(HWAVESYNTH ws);
 
-void       cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, LONG vol);
-void       cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, LONG vol);
+void       cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, S32 vol);
+void       cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, S32 vol);
 
 /* AIL DOS support library */
 void *     cdecl FILE_read(char *name, void *dest);    /* dest NULL = malloc'd */
-LONG       cdecl FILE_size(char *name);                /* -1 if missing */
-LONG       cdecl AIL_vmm_lock(void *p, ULONG size);
+S32       cdecl FILE_size(char *name);                /* -1 if missing */
+S32       cdecl AIL_vmm_lock(void *p, U32 size);
 
 /* --- for the platform layer --- */
 

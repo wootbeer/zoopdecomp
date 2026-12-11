@@ -35,8 +35,12 @@ Building
     cmake -S . -B build
     cmake --build build --config Release
 
-SDL2 is downloaded if it is not installed. Run `zoop` with the game folder next to it, in a Zoop95 folder next to it, or give the folder: `zoop path/to/Zoop95`.  
+SDL2 is downloaded if it is not installed. `tools/release.sh` makes the Linux (and Steam Deck) and Windows packages, with SDL2 built in. Run `zoop` with the game folder next to it, in a Zoop95 folder next to it, or give the folder: `zoop path/to/Zoop95`.  
 F11 or Alt+Enter toggles full screen. A game controller works as the joystick.
 
 Settings and high scores (ZOOP.SET, HISCCON.DAT, HISCLEV.DAT) are saved in your user folder, so the game folder can be read only:  
 `%APPDATA%\ZoopDecomp\Zoop` on Windows, `~/.local/share/ZoopDecomp/Zoop` on Linux. The files are the same as the original's.
+
+Licenses
+--------
+The port uses SDL2 (zlib license) and Nuked OPL3 (LGPL 2.1); see [licenses](licenses).

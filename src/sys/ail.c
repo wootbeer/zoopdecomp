@@ -37,7 +37,7 @@
 static struct {
 	int used, running;
 	AILTIMERCB fn;
-	ULONG user;
+	U32 user;
 	uint64_t period_us, next_us;
 } timers[MAX_TIMERS];
 
@@ -58,22 +58,22 @@ HTIMER cdecl AIL_register_timer(AILTIMERCB fn)
 	return -1;
 }
 
-ULONG cdecl AIL_set_timer_user(HTIMER t, ULONG user)
+U32 cdecl AIL_set_timer_user(HTIMER t, U32 user)
 {
-	ULONG old;
+	U32 old;
 	if (t < 0 || t >= MAX_TIMERS) return 0;
 	old = timers[t].user;
 	timers[t].user = user;
 	return old;
 }
 
-void cdecl AIL_set_timer_period(HTIMER t, ULONG us)
+void cdecl AIL_set_timer_period(HTIMER t, U32 us)
 {
 	if (t < 0 || t >= MAX_TIMERS || us == 0) return;
 	timers[t].period_us = us;
 }
 
-void cdecl AIL_set_timer_frequency(HTIMER t, ULONG hz)
+void cdecl AIL_set_timer_frequency(HTIMER t, U32 hz)
 {
 	if (hz) AIL_set_timer_period(t, 1000000 / hz);
 }
@@ -158,7 +158,7 @@ void cdecl AIL_shutdown(void)
 	AIL_release_all_timers();
 }
 
-LONG cdecl AIL_set_preference(ULONG number, LONG value)
+S32 cdecl AIL_set_preference(U32 number, S32 value)
 {
 	(void)number; (void)value;
 	return 0;
@@ -166,7 +166,7 @@ LONG cdecl AIL_set_preference(ULONG number, LONG value)
 
 static void opl_init(void);
 
-LONG cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi)
+S32 cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi)
 {
 	if (!gtl) gtl = plat_load_file("SAMPLE.OPL", &gtl_size);
 	if (!gtl) gtl = plat_load_file("SAMPLE.AD", &gtl_size);
@@ -178,7 +178,7 @@ LONG cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi)
 	return AIL_INIT_SUCCESS;
 }
 
-LONG cdecl AIL_install_DIG_INI(HDIGDRIVER *dig)
+S32 cdecl AIL_install_DIG_INI(HDIGDRIVER *dig)
 {
 	dig_installed = 1;
 	*dig = &the_dig;
@@ -226,7 +226,7 @@ typedef struct {
 
 struct ail_seq {
 	int used;
-	ULONG status;
+	U32 status;
 	const uint8_t *evnt;
 	uint32_t len, pos;
 	uint32_t wait;
@@ -725,7 +725,7 @@ static const uint8_t *find_events(const uint8_t *p, int num, uint32_t *len)
 	return NULL;
 }
 
-LONG cdecl AIL_init_sequence(HSEQUENCE s, void *start, LONG num)
+S32 cdecl AIL_init_sequence(HSEQUENCE s, void *start, S32 num)
 {
 	uint32_t len = 0;
 	const uint8_t *ev;
@@ -795,7 +795,7 @@ void cdecl AIL_end_sequence(HSEQUENCE s)
 	plat_audio_unlock();
 }
 
-void cdecl AIL_set_sequence_volume(HSEQUENCE s, LONG volume, LONG ms)
+void cdecl AIL_set_sequence_volume(HSEQUENCE s, S32 volume, S32 ms)
 {
 	int i;
 	if (!s) return;
@@ -815,17 +815,17 @@ void cdecl AIL_set_sequence_volume(HSEQUENCE s, LONG volume, LONG ms)
 	plat_audio_unlock();
 }
 
-void cdecl AIL_set_sequence_loop_count(HSEQUENCE s, LONG n)
+void cdecl AIL_set_sequence_loop_count(HSEQUENCE s, S32 n)
 {
 	if (s) s->loop_count = n;
 }
 
-ULONG cdecl AIL_sequence_status(HSEQUENCE s)
+U32 cdecl AIL_sequence_status(HSEQUENCE s)
 {
 	return s ? s->status : SEQ_DONE;
 }
 
-HWAVESYNTH cdecl AIL_create_wave_synthesizer(HDIGDRIVER dig, HMDIDRIVER mdi, void *wave_lib, LONG polyphony)
+HWAVESYNTH cdecl AIL_create_wave_synthesizer(HDIGDRIVER dig, HMDIDRIVER mdi, void *wave_lib, S32 polyphony)
 {
 	struct ail_synth *ws;
 	const WAVE_ENTRY *e;
@@ -941,7 +941,7 @@ void AIL_port_render(int16_t *out, int frames)
 
 /* Master volumes, 0-127. XMIDI covers every sequence; digital scales the
    wave synth samples on top of that, as the DIG driver's mix did. */
-void cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, LONG vol)
+void cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, S32 vol)
 {
 	int i;
 	(void)mdi;
@@ -953,7 +953,7 @@ void cdecl AIL_set_XMIDI_master_volume(HMDIDRIVER mdi, LONG vol)
 	plat_audio_unlock();
 }
 
-void cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, LONG vol)
+void cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, S32 vol)
 {
 	(void)dig;
 	if (vol < 0) vol = 0;
@@ -974,7 +974,7 @@ void * cdecl FILE_read(char *name, void *dest)
 	return dest;
 }
 
-LONG cdecl FILE_size(char *name)
+S32 cdecl FILE_size(char *name)
 {
 	long size;
 	void *p = plat_load_file(name, &size);
@@ -983,7 +983,7 @@ LONG cdecl FILE_size(char *name)
 	return size;
 }
 
-LONG cdecl AIL_vmm_lock(void *p, ULONG size)
+S32 cdecl AIL_vmm_lock(void *p, U32 size)
 {
 	(void)p; (void)size;
 	return 1;
