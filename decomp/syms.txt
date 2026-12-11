@@ -1,0 +1,16 @@
+# addr     name                 size (hex, optional: to the next function by default)
+# Names come from ZOOP.OLD (an older copy of the main module left on the CD)
+# where the function is in it, otherwise they are descriptive.
+00010d08 MemAvail
+00010db0 tfunc
+00010de4 TimerSetup
+00010e20 TimerKill
+00010e38 WaitTimer
+00010e50 StartGameClock
+00010e5c SetPauseTime
+00010e68 ModifyGameClock
+00010e88 GetGameClock
+00010ea8 FormatTime
+00010f8c SPal
+00010ff8 BlackPal
+0001b524 main
