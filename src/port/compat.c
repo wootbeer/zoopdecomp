@@ -130,6 +130,7 @@ void port_idle(void)
 {
 	int i;
 	window_flush();
+	plat_touch_bind(Key_Up, Key_Down, Key_Left, Key_Right, Key_Fire, Key_Pause);
 	plat_pump();
 	plat_present();
 	for (i = 0; i < 128; i++) KEY[i] = plat_keys[i];

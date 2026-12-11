@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain icon: four coloured pieces around a square, not the game's art -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#111111" android:pathData="M0,0h48v48h-48z" />
+    <path android:fillColor="#EEEEEE" android:pathData="M17,17h14v14h-14z" />
+    <path android:fillColor="#E53935" android:pathData="M24,4l6,8h-12z" />
+    <path android:fillColor="#43A047" android:pathData="M24,44l6,-8h-12z" />
+    <path android:fillColor="#1E88E5" android:pathData="M4,24l8,-6v12z" />
+    <path android:fillColor="#8E24AA" android:pathData="M44,24l-8,-6v12z" />
+</vector>

@@ -16,12 +16,14 @@ The whole game is decompiled to C and the PC port plays it. See [decomp/README.m
 - [x] File formats (see [docs/FORMATS.md](docs/FORMATS.md))
 - [x] Main module (`decomp/src/zoop.c`, 130 functions)
 - [x] Graphics and sound (`gfxsound.c`), sprite blitter (`gfxcomp8.asm`, byte exact, and `gfxcomp8.c`)
-- [x] Front end: title, menus, options, keys, high scores, network lobby (`front.c`, 52 functions)
-- [ ] Byte exact build: needs Watcom C/C++ 10.0 (Open Watcom 2 gives close but not identical code)
+- [x] Front end: title, menus, options, keys, high scores, network lobby (`front.c`, 53 functions)
+- [ ] Byte exact build with WATCOM C/C++ 10.0: 125 of 207 functions identical so far (see [decomp/README.md](decomp/README.md#progress))
 - [x] PC port with SDL2: Linux builds and plays, with OPL3 music and the sampled sound effects
-- [ ] PC port: Windows and Steam Deck builds tested
-- [ ] Network play (IPX): not ported, the menu item is hidden in the shipped game too
-- [ ] Android port
+- [x] Windows build (cross compiled with MinGW; not yet run on Windows)
+- [ ] Windows and Steam Deck tested on the real thing
+- Network play (IPX) is not part of the port; the menu item is hidden in the shipped game too
+- [x] Touch controls (Android, and touch screens on PC and Steam Deck)
+- [ ] Android: the project is in `android/`, not yet built and run on a device
 
 Game Files
 ----------
@@ -37,6 +39,19 @@ Building
 
 SDL2 is downloaded if it is not installed. `tools/release.sh` makes the Linux (and Steam Deck) and Windows packages, with SDL2 built in. Run `zoop` with the game folder next to it, in a Zoop95 folder next to it, or give the folder: `zoop path/to/Zoop95`.  
 F11 or Alt+Enter toggles full screen. A game controller works as the joystick.
+
+Touch: a d-pad and Fire button appear in the black bars beside the picture (or in its corners on 4:3 screens), with Esc and Pause above them.
+They press the keys set up in the game's options, so they work in the menus and in play. On a PC they appear once the screen is touched (`ZOOP_TOUCH=1` shows them from the start).
+
+### Android
+Needs the Android SDK with NDK 26.3.11579264 and CMake 3.22.1 (Android Studio installs them), and Java 17 or later:
+
+    cd android
+    ./gradlew assembleDebug
+
+The first build downloads SDL2's source, whose Java activity the app uses. Install `app/build/outputs/apk/debug/app-debug.apk`, start it once,
+then copy the game files (GFX and SFX folders, SAMPLE.AD, SAMPLE.OPL, ...) into `Android/data/io.github.wootbeer.zoop/files` on the phone's storage
+(over USB, or with a file manager that can reach that folder) and start it again. Back is Esc. A controller works too.
 
 Settings and high scores (ZOOP.SET, HISCCON.DAT, HISCLEV.DAT) are saved in your user folder, so the game folder can be read only:  
 `%APPDATA%\ZoopDecomp\Zoop` on Windows, `~/.local/share/ZoopDecomp/Zoop` on Linux. The files are the same as the original's.

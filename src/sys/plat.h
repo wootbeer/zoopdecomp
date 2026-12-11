@@ -52,6 +52,9 @@ void plat_mouse(int *x, int *y, int *buttons);
 /* Gamepad as a joystick: x and y -1..1 scaled to -128..127, buttons bit 0 and 1 */
 void plat_joystick(int *x, int *y, int *buttons, int *present);
 
+/* The game's key bindings, for the touch controls (set 1 scan codes) */
+void plat_touch_bind(int up, int down, int left, int right, int fire, int pause);
+
 int plat_quit_requested(void);
 
 /* The program: compat.c, called from main() in plat_sdl.c */

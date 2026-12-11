@@ -5,6 +5,7 @@
 #include "ail.h"
 #include <SDL.h>
 #include <ctype.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
@@ -169,6 +170,14 @@ static int pick_game_dir(int argc, char **argv)
 	} else if (has_game(".")) {
 		snprintf(game_dir, sizeof game_dir, ".");
 		ok = 1;
+#ifdef __ANDROID__
+	} else if (SDL_AndroidGetExternalStoragePath()) {
+		/* Android/data/<package>/files on the phone's storage, or a Zoop95 folder in it */
+		const char *ext = SDL_AndroidGetExternalStoragePath();
+		snprintf(cand, sizeof cand, "%s/Zoop95", ext);
+		if (has_game(ext)) { snprintf(game_dir, sizeof game_dir, "%s", ext); ok = 1; }
+		else if (has_game(cand)) { snprintf(game_dir, sizeof game_dir, "%s", cand); ok = 1; }
+#endif
 	} else if (base) {
 		const char *tries[] = { "%s", "%sZoop95", "%s../Zoop95", "%sZoop", "%s../Zoop" };
 		for (i = 0; i < 5 && !ok; i++) {
@@ -230,7 +239,7 @@ static int SDLCALL timer_main(void *arg)
 static int dos_scancode(SDL_Scancode s)
 {
 	switch (s) {
-	case SDL_SCANCODE_ESCAPE: return 0x01;
+	case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_AC_BACK: return 0x01;
 	case SDL_SCANCODE_1: return 0x02; case SDL_SCANCODE_2: return 0x03;
 	case SDL_SCANCODE_3: return 0x04; case SDL_SCANCODE_4: return 0x05;
 	case SDL_SCANCODE_5: return 0x06; case SDL_SCANCODE_6: return 0x07;
@@ -309,6 +318,124 @@ static void key_event(int code, int down)
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* Touch controls: a d-pad and buttons drawn over the picture (in the
+   side bars on wide screens). They press the keys the player has set up
+   in the game, and the menu keys, as a keyboard would. Shown on Android,
+   or anywhere once the screen has been touched. */
+
+enum { T_UP, T_DOWN, T_LEFT, T_RIGHT, T_FIRE, T_ESC, T_PAUSE, T_COUNT };
+static int touch_bind[T_COUNT][2] = {
+	{ 0x48, 0x1e }, { 0x50, 0x2c }, { 0x4b, 0x33 }, { 0x4d, 0x34 },
+	{ 0x1c, 0x1d }, { 0x01, 0 }, { 0x19, 0 }
+};
+static int touch_on;
+static int touch_held[T_COUNT];
+static struct { SDL_FingerID id; float x, y; int used; } fingers[10];
+
+typedef struct { float x, y, r; } Spot;
+static Spot spot[T_COUNT + 1];          /* T_COUNT = the d-pad itself */
+
+void plat_touch_bind(int up, int down, int left, int right, int fire, int pause)
+{
+	touch_bind[T_UP][1] = up; touch_bind[T_DOWN][1] = down;
+	touch_bind[T_LEFT][1] = left; touch_bind[T_RIGHT][1] = right;
+	touch_bind[T_FIRE][1] = fire; touch_bind[T_PAUSE][0] = pause;
+}
+
+static void touch_layout(int w, int h)
+{
+	float gw = h * 4.0f / 3, bar = (w - gw) / 2, cx, r;
+	if (bar < h * 0.22f) bar = w * 0.2f;    /* no room at the sides: over the picture */
+	cx = bar / 2;
+	r = bar * 0.42f < h * 0.2f ? bar * 0.42f : h * 0.2f;
+	spot[T_COUNT] = (Spot){ cx, h * 0.62f, r };
+	spot[T_FIRE] = (Spot){ w - cx, h * 0.62f, r * 0.75f };
+	spot[T_ESC] = (Spot){ cx, h * 0.12f, r * 0.35f };
+	spot[T_PAUSE] = (Spot){ w - cx, h * 0.12f, r * 0.35f };
+}
+
+static void touch_update(void)
+{
+	int want[T_COUNT] = { 0 }, i, k, w, h;
+	SDL_GetRendererOutputSize(renderer, &w, &h);
+	touch_layout(w, h);
+	for (i = 0; i < 10; i++) {
+		float fx, fy, dx, dy;
+		if (!fingers[i].used) continue;
+		fx = fingers[i].x * w; fy = fingers[i].y * h;
+		dx = fx - spot[T_COUNT].x; dy = fy - spot[T_COUNT].y;
+		if (dx * dx + dy * dy < 2.5f * spot[T_COUNT].r * spot[T_COUNT].r) {
+			if (dx * dx + dy * dy > 0.06f * spot[T_COUNT].r * spot[T_COUNT].r) {
+				if (fabsf(dx) > fabsf(dy)) want[dx < 0 ? T_LEFT : T_RIGHT] = 1;
+				else want[dy < 0 ? T_UP : T_DOWN] = 1;
+			}
+			continue;
+		}
+		for (k = T_FIRE; k < T_COUNT; k++) {
+			float ex = fx - spot[k].x, ey = fy - spot[k].y, rr = spot[k].r * 1.5f;
+			if (ex * ex + ey * ey < rr * rr) want[k] = 1;
+		}
+	}
+	for (k = 0; k < T_COUNT; k++) {
+		if (want[k] == touch_held[k]) continue;
+		touch_held[k] = want[k];
+		key_event(touch_bind[k][0], want[k]);
+		if (touch_bind[k][1] != touch_bind[k][0]) key_event(touch_bind[k][1], want[k]);
+	}
+}
+
+static void touch_finger(SDL_TouchFingerEvent *f, int down)
+{
+	int i, free_slot = -1;
+	touch_on = 1;
+	for (i = 0; i < 10; i++) {
+		if (fingers[i].used && fingers[i].id == f->fingerId) break;
+		if (!fingers[i].used && free_slot < 0) free_slot = i;
+	}
+	if (i == 10) {
+		if (!down || free_slot < 0) return;
+		i = free_slot;
+		fingers[i].id = f->fingerId;
+	}
+	fingers[i].used = down;
+	fingers[i].x = f->x; fingers[i].y = f->y;
+	touch_update();
+}
+
+static void touch_circle(float x, float y, float r, Uint8 a)
+{
+	SDL_Vertex v[3 * 24];
+	int i;
+	for (i = 0; i < 24; i++) {
+		float a0 = i * 6.2831853f / 24, a1 = (i + 1) * 6.2831853f / 24;
+		SDL_Vertex c = { { x, y }, { 255, 255, 255, a }, { 0, 0 } };
+		v[i * 3] = c;
+		v[i * 3 + 1] = c; v[i * 3 + 1].position.x = x + r * cosf(a0); v[i * 3 + 1].position.y = y + r * sinf(a0);
+		v[i * 3 + 2] = c; v[i * 3 + 2].position.x = x + r * cosf(a1); v[i * 3 + 2].position.y = y + r * sinf(a1);
+	}
+	SDL_RenderGeometry(renderer, NULL, v, 3 * 24, NULL, 0);
+}
+
+static void touch_draw(void)
+{
+	int w, h, k;
+	static const float dir[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+	Spot d;
+	if (!touch_on) return;
+	SDL_GetRendererOutputSize(renderer, &w, &h);
+	touch_layout(w, h);
+	SDL_RenderSetLogicalSize(renderer, 0, 0);
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+	d = spot[T_COUNT];
+	touch_circle(d.x, d.y, d.r, 40);
+	for (k = 0; k < 4; k++)
+		touch_circle(d.x + dir[k][0] * d.r * 0.62f, d.y + dir[k][1] * d.r * 0.62f, d.r * 0.3f, touch_held[k] ? 160 : 70);
+	for (k = T_FIRE; k < T_COUNT; k++)
+		touch_circle(spot[k].x, spot[k].y, spot[k].r, touch_held[k] ? 160 : 60);
+	SDL_RenderSetLogicalSize(renderer, SCREEN_W, SCREEN_H);
+}
+
 static void toggle_fullscreen(void)
 {
 	Uint32 f = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -360,6 +487,13 @@ void plat_pump(void)
 			break;
 		case SDL_KEYUP:
 			key_event(dos_scancode(e.key.keysym.scancode), 0);
+			break;
+		case SDL_FINGERDOWN:
+		case SDL_FINGERMOTION:
+			touch_finger(&e.tfinger, 1);
+			break;
+		case SDL_FINGERUP:
+			touch_finger(&e.tfinger, 0);
 			break;
 		case SDL_CONTROLLERDEVICEADDED:
 			if (!pad) pad = SDL_GameControllerOpen(e.cdevice.which);
@@ -446,6 +580,7 @@ void plat_present(void)
 	}
 	SDL_RenderClear(renderer);
 	SDL_RenderCopy(renderer, texture, NULL, NULL);
+	touch_draw();
 	SDL_RenderPresent(renderer);
 }
 
@@ -461,10 +596,19 @@ int plat_init(int argc, char **argv)
 		return 0;
 	}
 	if (!pick_game_dir(argc, argv)) {
+#ifdef __ANDROID__
+		char msg[1024];
+		snprintf(msg, sizeof msg, "The Zoop game files were not found.\n\n"
+			"Copy the GFX and SFX folders (and SAMPLE.OPL / SAMPLE.AD) from your copy of Zoop to\n%s\n"
+			"(Android/data/<this app>/files on the phone's storage), then start Zoop again.",
+			SDL_AndroidGetExternalStoragePath() ? SDL_AndroidGetExternalStoragePath() : "?");
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Zoop", msg, NULL);
+#else
 		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Zoop",
 			"The Zoop game files were not found.\n\n"
 			"Put the GFX and SFX folders (and SAMPLE.OPL / SAMPLE.AD) from your copy of Zoop "
 			"next to the program, in a Zoop95 folder next to it, or give the folder on the command line.", NULL);
+#endif
 		return 0;
 	}
 	{
@@ -477,6 +621,14 @@ int plat_init(int argc, char **argv)
 	for (i = 1; i < argc; i++)
 		if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
 	if (getenv("SteamDeck")) fullscreen = 1;
+#ifdef __ANDROID__
+	fullscreen = 1;
+	touch_on = 1;
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");     /* Back is Esc */
+#endif
+	if (getenv("ZOOP_TOUCH")) touch_on = 1;
+	/* touches drive the on-screen controls, not the game's mouse */
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
 	window = SDL_CreateWindow("Zoop", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SCREEN_W * 2, SCREEN_H * 2,

@@ -14,6 +14,10 @@ set(CMAKE_C_STANDARD 99)
 
 option(ZOOP_FETCH_SDL2 "Download and build SDL2 if it isn't found" ON)
 option(ZOOP_STATIC_SDL2 "Always build SDL2 from source and link it in (for release builds)" OFF)
+if(ANDROID)
+	# android/ builds this through Gradle: the game is libmain.so, loaded by SDL's Java activity
+	set(ZOOP_STATIC_SDL2 ON)
+endif()
 
 if(NOT ZOOP_STATIC_SDL2)
 	find_package(SDL2 CONFIG QUIET)
@@ -41,7 +45,12 @@ set(SYS_SOURCES
 	src/sys/opl3.c)
 file(GLOB PORT_SOURCES CONFIGURE_DEPENDS src/port/*.c)
 
-add_executable(zoop WIN32 ${GAME_SOURCES} ${PORT_SOURCES} ${SYS_SOURCES})
+if(ANDROID)
+	add_library(zoop SHARED ${GAME_SOURCES} ${PORT_SOURCES} ${SYS_SOURCES})
+	set_target_properties(zoop PROPERTIES OUTPUT_NAME main)
+else()
+	add_executable(zoop WIN32 ${GAME_SOURCES} ${PORT_SOURCES} ${SYS_SOURCES})
+endif()
 target_include_directories(zoop PRIVATE src/port src/sys decomp/src)
 target_compile_definitions(zoop PRIVATE ZOOP_PORT)
 
