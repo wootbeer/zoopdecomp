@@ -23,7 +23,8 @@ The whole game is decompiled to C and the PC port plays it. See [decomp/README.m
 - [ ] Windows and Steam Deck tested on the real thing
 - Network play (IPX) is not part of the port; the menu item is hidden in the shipped game too
 - [x] Touch controls (Android, and touch screens on PC and Steam Deck)
-- [ ] Android: the project is in `android/`, not yet built and run on a device
+- [x] Android build: `android/` makes an APK (arm64, armv7, x86_64)
+- [ ] Android tested on a device
 
 Game Files
 ----------

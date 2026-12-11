@@ -47,7 +47,9 @@ file(GLOB PORT_SOURCES CONFIGURE_DEPENDS src/port/*.c)
 
 if(ANDROID)
 	add_library(zoop SHARED ${GAME_SOURCES} ${PORT_SOURCES} ${SYS_SOURCES})
-	set_target_properties(zoop PROPERTIES OUTPUT_NAME main)
+	# SDL's Android controller support is C++, so link with the C++ runtime
+	enable_language(CXX)
+	set_target_properties(zoop PROPERTIES OUTPUT_NAME main LINKER_LANGUAGE CXX)
 else()
 	add_executable(zoop WIN32 ${GAME_SOURCES} ${PORT_SOURCES} ${SYS_SOURCES})
 endif()

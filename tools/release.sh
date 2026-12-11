@@ -2,6 +2,7 @@
 # Builds the release packages into release/:
 #   zoop-linux-x86_64.tar.gz  (also for the Steam Deck)
 #   zoop-windows-x64.zip      (needs MinGW-w64)
+#   zoop-android.apk          (needs ANDROID_HOME; debug signed, for sideloading)
 # SDL2 is built from source and linked in, so the programs need nothing
 # installed. No game files are included.
 set -e
@@ -39,4 +40,12 @@ else
 	echo "x86_64-w64-mingw32-gcc not found: skipping the Windows build"
 fi
 
-ls -l release/*.tar.gz release/*.zip 2>/dev/null
+# Android
+if [ -n "$ANDROID_HOME" ]; then
+	(cd android && ./gradlew assembleDebug --console=plain -q)
+	cp android/app/build/outputs/apk/debug/app-debug.apk release/zoop-android.apk
+else
+	echo "ANDROID_HOME not set: skipping the Android build"
+fi
+
+ls -l release/*.tar.gz release/*.zip release/*.apk 2>/dev/null
