@@ -111,8 +111,8 @@ UWORD SpringMerge[6];                    // 0x491d6
 BYTE HiTime[8];                          // 0x491e4 char arrays are 4-aligned by Watcom 10 (2 bytes alignment before)
 UWORD GColorThreshold;                   // 0x491ec
 DWORD TimeSpeed;                         // 0x491f0
-BOOL g_491f4;                            // 0x491f4 new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
-DWORD g_491f8;                           // 0x491f8 new; used by 0x113dc, 0x12870, 0x1b0d8
+BOOL SkipWait;                            // 0x491f4 new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
+DWORD FrameTime;                           // 0x491f8 new; used by 0x113dc, 0x12870, 0x1b0d8
 WORD PlayerSpeed;                        // 0x491fc
 WORD PlayerMoveBy;                       // 0x491fe
 UWORD GPlayerMode;                       // 0x49200
@@ -215,7 +215,7 @@ UDWORD CurrentTime;                      // 0x13b3c8 clock_t in ZOOP.OLD (Watcom
 UDWORD PauseTime;                        // 0x13b3cc clock_t in ZOOP.OLD (Watcom: unsigned long)
 UDWORD GameTick;                         // 0x13b3d0
 UDWORD GameClock;                        // 0x13b3d4
-WORD g_13b3d8[NUMSPRITES];               // 0x13b3d8 new; WORD per sprite, used only by 0x1522c; size from next global (guess)
+WORD PriSave[NUMSPRITES];               // 0x13b3d8 new; WORD per sprite, used only by 0x1522c; size from next global (guess)
 DWORD MidSprite;                         // 0x13b568
 DWORD JoyLastDir;                        // 0x13b56c no reference in the shipped code; placed by ZOOP.OLD order
 DWORD JoyLastMov;                        // 0x13b570

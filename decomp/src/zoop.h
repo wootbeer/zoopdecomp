@@ -201,12 +201,12 @@ struct SPRITE                       // size 0x54 (84)
     UWORD   pri;                    // +0x04 draw priority
     UWORD   id;                     // +0x06 sprite id (zoopspr.h)
     UWORD   quad;                   // +0x08 QUAD*
-    WORD    line;                   // +0x0a -1 = none
+    UWORD   line;                   // +0x0a line number, 0 = none (the code zero-extends it)
     WORD    x, y;                   // +0x0c +0x0e
     WORD    oldx, oldy;             // +0x10 +0x12
     WORD    clag;                   // +0x14
     WORD    anim;                   // +0x16
-    UWORD   animpos;                // +0x18
+    WORD    animpos;                // +0x18 (SPRITEPrepare sign-extends it)
     UWORD   animtime;               // +0x1a
     UWORD   animcnt;                // +0x1c
     BOOL    animtog;                // +0x1e
@@ -686,8 +686,8 @@ extern UWORD SpringMerge[6];                 // 0491d6
 extern BYTE HiTime[8];                       // 0491e4 char arrays are 4-aligned by Watcom 10 (2 bytes alignment before)
 extern UWORD GColorThreshold;                // 0491ec
 extern DWORD TimeSpeed;                      // 0491f0
-extern BOOL g_491f4;                         // 0491f4 new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
-extern DWORD g_491f8;                        // 0491f8 new; used by 0x113dc, 0x12870, 0x1b0d8
+extern BOOL SkipWait;                         // 0491f4 new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
+extern DWORD FrameTime;                        // 0491f8 new; used by 0x113dc, 0x12870, 0x1b0d8
 extern WORD PlayerSpeed;                     // 0491fc
 extern WORD PlayerMoveBy;                    // 0491fe
 extern UWORD GPlayerMode;                    // 049200
@@ -790,7 +790,7 @@ extern UDWORD CurrentTime;                   // 13b3c8 clock_t in ZOOP.OLD (Watc
 extern UDWORD PauseTime;                     // 13b3cc clock_t in ZOOP.OLD (Watcom: unsigned long)
 extern UDWORD GameTick;                      // 13b3d0
 extern UDWORD GameClock;                     // 13b3d4
-extern WORD g_13b3d8[NUMSPRITES];            // 13b3d8 new; WORD per sprite, used only by 0x1522c; size from next global (guess)
+extern WORD PriSave[NUMSPRITES];            // 13b3d8 new; WORD per sprite, used only by 0x1522c; size from next global (guess)
 extern DWORD MidSprite;                      // 13b568
 extern DWORD JoyLastDir;                     // 13b56c no reference in the shipped code; placed by ZOOP.OLD order
 extern DWORD JoyLastMov;                     // 13b570
@@ -833,7 +833,7 @@ extern UBYTE NET_Player_Event;               // 13d2c4 set with NET_Player_Value
 extern DWORD NET_Player_Value;               // 13d2c8
 
 // ---- keyboard driver ----
-extern UBYTE KEY[128];                       // 13d4fc key down flags by scan code (KEYSetup clears 128)
+extern volatile UBYTE KEY[128];                       // 13d4fc key down flags by scan code (KEYSetup clears 128)
 
 //===========================================================================
 // Not data globals, for reference:
@@ -847,5 +847,192 @@ extern UBYTE KEY[128];                       // 13d4fc key down flags by scan co
 // 0x13d3e0.. network packet/timers, 0x13d448-0x13d450 Svga bank function,
 // 0x13d494/0x13d498 old int 9 vector.
 //===========================================================================
+
+
+//===========================================================================
+// Sprite ids (zoopspr.h, not on the CD): GSprite[].id, the object number in
+// ZOOP.OUT. Values from the code.
+//===========================================================================
+
+#define COLOR1          0           // the four enemy colours 0..3
+#define COLOR4          3
+#define PCOLOR1         4           // the player in each colour 4..7
+#define PCOLOR4         7
+#define BOMB1           8
+#define BOMB2           9           // line bomb
+#define BOMB3           10
+#define EXPLODE         11          // id < EXPLODE: something on a line
+#define COLORHIT1       12          // + enemy colour
+#define STROBE          16
+#define TRAIL           17
+#define TWINKLE         18
+#define LINEBONUS       19
+#define DIGIT0          20          // the ten rolling panel digits 20..29
+#define DIGIT9          29
+#define SCORE100        30          // SCORE100 + multiplier - 1
+#define BONUSB          38          // spring lying on a line
+#define BONUSO          39          // spring collected, in the panel
+#define PAUSED          40
+#define LIGHTBEAM       41
+#define NETCROSS        50          // + target type (0 add blocks, 1 blow up, 2 speed up)
+#define NETCROSSFLASH   53          // + target type
+#define NETFONT         56
+
+// SPRITE.dline
+#define SPRLINE         1           // flying along a line (WorkoutLine)
+#define SPRLINEKILL     2           // the same, removed at the end of the line
+
+#define K_RETURN        K_ENTER     // keydefs.hpp name used by ZOOP.OLD
+
+// Network player types (zoopnet.hpp)
+#define NET_LOG_PLAYER  2           // Zoop() sets it when the game ends
+
+// AIL_set_preference() numbers
+#define DIG_HARDWARE_SAMPLE_RATE    1
+#define DIG_LATENCY                 3
+#define DIG_USE_STEREO              7
+#define MDI_SEQUENCES               12
+
+//===========================================================================
+// DOS services: Watcom's headers, or the port's versions of them
+//===========================================================================
+
+#if defined(__WATCOMC__)
+#include <i86.h>                    // int386, int386x, union REGS, delay
+#include <conio.h>                  // inp, outp
+#else
+#include "compat.h"
+#endif
+
+//===========================================================================
+// Main module (ZOOP.C)
+//===========================================================================
+
+void MemAvail(void);
+void TimerSetup(void);
+void TimerKill(void);
+void WaitTimer(void);
+void StartGameClock(void);
+void SetPauseTime(void);
+void ModifyGameClock(void);
+UDWORD GetGameClock(void);
+void FormatTime( UDWORD time, BYTE *t );
+void BlackPal(void);
+void SetPal(UBYTE *palette);
+void SetForFadeOut(UWORD fadefrom,UWORD fadeto);
+void CopyPal(UBYTE *palf,UBYTE *palt,UWORD f,UWORD t,UWORD s);
+void FillPal( UBYTE *fp, UBYTE *tp, UWORD f, UWORD t, UWORD s );
+void SetPalSeg(UBYTE *pal,UWORD f,UWORD t);
+BOOL MorphPalStep(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette);
+void MorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette);
+void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette);
+void Copy2Svga(UBYTE *buf);
+void Copy2SvgaArea(UBYTE *buf);
+void MAPUpdateSetup(void);
+void MAPResetEdge(void);
+void SPRITEResetAll(void);
+UWORD SPRITEGetFree(void);
+void SPRITEAnim(UWORD s,UWORD a,UWORD p);
+void SPRITENewAnim(UWORD s,UWORD a,UWORD p);
+void WorkoutLine(SPRITE *s,UWORD x1,UWORD y1,UWORD x2,UWORD y2);
+void SpriteLine(SPRITE *s);
+void SPRITEPrepare(void);
+void BACKRefresh(void);
+void BACKMapRefresh(void);
+void SPRITEUpdate(void);
+void SPRITEUpdateBuffer2(void);
+void FONTImprint(void);
+void MAPRefresh(void);
+void NET_Update(void);
+void GRAPHICUpdate(void);
+void GRAPHICUpdateNoVr(void);
+void GRAPHICUpdateNotVisible(void);
+void PANELUpdate(void);
+void FONTUpdate();
+void GLineSetup();
+void GSetup();
+void NetSetName( DWORD x, BYTE *s );
+void Net_Refresh_Names();
+BOOL Net_Check_Won();
+void KillHarmless( WORD i, UWORD l );
+void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm);
+void FindLineCount();
+void FindNumBombs();
+BOOL SelectLine( UWORD *q, UWORD *l );
+void CreateStrobe( WORD xpos, WORD ypos );
+void CreateEnemy();
+void MonitorWalking();
+void NewEnemy();
+void NewInstantEnemy();
+void EnemyAppear();
+UWORD FirstOnLine(UWORD l);
+UWORD LastOnLine(UWORD l);
+UWORD CheckCollision(UWORD l,WORD xoff,WORD yoff);
+BOOL GCheckGameOver();
+void SetStar(WORD x,WORD y,WORD dx,WORD dy);
+void Bonus5000();
+void Bonus10000();
+void ScoreFly(WORD x,WORD y);
+BOOL CheckPause();
+void Event_Pause();
+void ExplodeBomb1(WORD sx,WORD sy);
+void ExplodeBomb2(WORD cl);
+void ExplodeBomb3(WORD q,WORD id);
+void AddBlockToLine( DWORD rcolor, DWORD rquad, DWORD rline );
+void NETShowReceived( DWORD Target );
+void AddBlock( DWORD rcolor, DWORD nblocks );
+void Event_AddBlock();
+void RemoveStrobe();
+void SpringSetup();
+void DoSingleBonus();
+void NETMergeTargets();
+void NETChooseType();
+void NETChooseSend();
+void NETSendArrows( DWORD send );
+void NETReceiveArrows( DWORD send );
+void NETSendToPlayer();
+void DoNetBonus();
+void DoBlowUpBonus();
+void DoAddTarget();
+void Event_BlowUp();
+void Event_AddTarget();
+void Event_Bonus();
+void DoSpeedUp();
+void Event_SpeedUp();
+void BonusRegister(UWORD x,UWORD y);
+UWORD GPlayerCollision(void);
+void JoystickResponse(UWORD *d, BOOL *f);
+void MOUSEHide(void);
+void MOUSEGet(WORD *Mx, WORD *My, UWORD *Mb);
+void MouseResponse(UWORD *d, BOOL *f);
+void KeyboardResponse(UWORD *d, BOOL *f);
+void PlayerResponse(UWORD *d, BOOL *f);
+void GControlPlayer(void);
+void WinPlayer(void);
+void KillPlayer(void);
+void PadLeadingZeros(BYTE *s, UWORD l);
+void ScoreTrack(void);
+void KillsTrack(void);
+void LevelsTrack(void);
+void ScoreSetup(void);
+void NetSpriteSetup(void);
+void PlayerSetup(void);
+void SetLevel(UWORD newlevel);
+void CreateEnemyLeadIn(void);
+void VertCopy(WORD x,WORD y,WORD w,WORD h,WORD bottom);
+void HorzCopy(WORD x,WORD y,WORD w,WORD h);
+void THorzCopy(WORD x,WORD y,WORD w);
+void RectGrow(void);
+void RectGrowFullScreen(void);
+void ShuffleOff(void);
+void NextLevelSequence(void);
+void Net_Check_Message(void);
+void PrepareToPlay(void);
+void SetAdjustables(void);
+void CreateCircleTable (DWORD xc, DWORD yc, DWORD r, WORD * table);
+void LoseSequence(void);
+void WinSequence(void);
+void SetupJoystick(void);
+void main(int argc, char *argv[]);
 
 #endif // ZOOP_H

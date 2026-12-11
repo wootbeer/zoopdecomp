@@ -67,8 +67,8 @@
 000491e4     8 HiTime                   # BYTE [8]; main module (ZOOP.OLD); char arrays are 4-aligned by Watcom 10 (2 bytes alignment before)
 000491ec     2 GColorThreshold          # UWORD; main module (ZOOP.OLD)
 000491f0     4 TimeSpeed                # DWORD; main module (ZOOP.OLD)
-000491f4     1 g_491f4                  # BOOL; main module (ZOOP.OLD); new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
-000491f8     4 g_491f8                  # DWORD; main module (ZOOP.OLD); new; used by 0x113dc, 0x12870, 0x1b0d8
+000491f4     1 SkipWait                  # BOOL; main module (ZOOP.OLD); new; byte flag used by 0x113dc, 0x12870, 0x1b0d8
+000491f8     4 FrameTime                  # DWORD; main module (ZOOP.OLD); new; used by 0x113dc, 0x12870, 0x1b0d8
 000491fc     2 PlayerSpeed              # WORD; main module (ZOOP.OLD)
 000491fe     2 PlayerMoveBy             # WORD; main module (ZOOP.OLD)
 00049200     2 GPlayerMode              # UWORD; main module (ZOOP.OLD)
@@ -171,7 +171,7 @@
 0013b3cc     4 PauseTime                # UDWORD; main module (ZOOP.OLD); clock_t in ZOOP.OLD (Watcom: unsigned long)
 0013b3d0     4 GameTick                 # UDWORD; main module (ZOOP.OLD)
 0013b3d4     4 GameClock                # UDWORD; main module (ZOOP.OLD)
-0013b3d8   190 g_13b3d8                 # WORD [NUMSPRITES]; main module (ZOOP.OLD); new; WORD per sprite, used only by 0x1522c; size from next global (guess)
+0013b3d8   190 PriSave                 # WORD [NUMSPRITES]; main module (ZOOP.OLD); new; WORD per sprite, used only by 0x1522c; size from next global (guess)
 0013b568     4 MidSprite                # DWORD; main module (ZOOP.OLD)
 0013b56c     4 JoyLastDir               # DWORD; main module (ZOOP.OLD); no reference in the shipped code; placed by ZOOP.OLD order
 0013b570     4 JoyLastMov               # DWORD; main module (ZOOP.OLD)
