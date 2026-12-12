@@ -5,15 +5,21 @@ plugins {
     id 'com.android.application'
 }
 
-// Release signing: the keystore's location and passwords go in keystore.properties, next to
-// settings.gradle (see keystore.properties.example). It is git-ignored. Without it the release
-// APK is built unsigned.
+// Release signing: from keystore.properties next to settings.gradle (see
+// keystore.properties.example, git-ignored), or on GitHub from the ZOOP_KEYSTORE,
+// ZOOP_KEYSTORE_PASSWORD, ZOOP_KEY_ALIAS and ZOOP_KEY_PASSWORD environment variables.
+// Without either the release APK is built unsigned.
 def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
-def hasReleaseSigning = keystorePropertiesFile.exists()
-if (hasReleaseSigning) {
+if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+} else if (System.getenv('ZOOP_KEYSTORE')) {
+    keystoreProperties['storeFile'] = System.getenv('ZOOP_KEYSTORE')
+    keystoreProperties['storePassword'] = System.getenv('ZOOP_KEYSTORE_PASSWORD')
+    keystoreProperties['keyAlias'] = System.getenv('ZOOP_KEY_ALIAS')
+    keystoreProperties['keyPassword'] = System.getenv('ZOOP_KEY_PASSWORD')
 }
+def hasReleaseSigning = keystoreProperties['storeFile'] != null
 
 def sdlVersion = '2.32.10'
 def sdlDir = layout.buildDirectory.dir("SDL2-${sdlVersion}").get().asFile
@@ -63,6 +69,13 @@ android {
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']
             }
+        }
+    }
+
+    // zoop-0.1-android.apk (release), zoop-0.1-android-debug.apk (debug)
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "zoop-${variant.versionName}-android${variant.buildType.name == 'release' ? '' : '-' + variant.buildType.name}.apk"
         }
     }
 

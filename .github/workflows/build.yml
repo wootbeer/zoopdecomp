@@ -1,0 +1,121 @@
+# Builds every push and pull request. A version tag (v0.1, matching versionName in
+# android/app/build.gradle) also publishes a release with a signed APK.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    # Built in the Steam Runtime (sniper) so it runs on the Steam Deck and most Linux from 2019 on
+    runs-on: ubuntu-latest
+    container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (SDL2 built in)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DZOOP_STATIC_SDL2=ON
+          cmake --build build -j4
+          strip build/zoop
+      - name: Needs glibc 2.31 or older
+        run: |
+          v=$(objdump -T build/zoop | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)
+          echo "$v"
+          [ "$(printf '%s\nGLIBC_2.31\n' "$v" | sort -V | tail -1)" = GLIBC_2.31 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: build/zoop
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+      - name: Build (SDL2 and the C run-time built in)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DZOOP_STATIC_SDL2=ON -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
+          cmake --build build -j4
+          x86_64-w64-mingw32-strip build/zoop.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/zoop.exe
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.3.11579264" "cmake;3.22.1" > /dev/null
+      - name: Release signing key (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ZOOP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The ZOOP_KEYSTORE_BASE64 secret is missing: a release must be signed with the release key"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ZOOP_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build the APK
+        working-directory: android
+        env:
+          ZOOP_KEYSTORE_PASSWORD: ${{ secrets.ZOOP_KEYSTORE_PASSWORD }}
+          ZOOP_KEY_ALIAS: ${{ secrets.ZOOP_KEY_ALIAS }}
+          ZOOP_KEY_PASSWORD: ${{ secrets.ZOOP_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ZOOP_KEYSTORE" ]; then ./gradlew assembleRelease --no-daemon; else ./gradlew assembleDebug --no-daemon; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: android/app/build/outputs/apk/*/zoop-*.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the app's version
+        run: |
+          v=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
+          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but versionName is $v"
+            exit 1
+          fi
+          echo "V=$v" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package
+        run: |
+          mkdir -p dist
+          docs() { cp README.md CHANGELOG.md COPYING "$1/"; cp -r licenses "$1/"; }
+          mkdir zoop-linux-x86_64
+          cp artifacts/linux/zoop packaging/linux/zoop.png packaging/linux/zoop.desktop zoop-linux-x86_64/
+          chmod +x zoop-linux-x86_64/zoop
+          docs zoop-linux-x86_64
+          tar czf "dist/zoop-$V-linux-x86_64.tar.gz" zoop-linux-x86_64
+          mkdir zoop-windows-x64
+          cp artifacts/windows/zoop.exe zoop-windows-x64/
+          docs zoop-windows-x64
+          zip -qr "dist/zoop-$V-windows-x64.zip" zoop-windows-x64
+          cp "artifacts/android/release/zoop-$V-android.apk" dist/
+          # this version's part of the changelog
+          awk -v v="$V" '/^## /{p = index($0, "## " v " ") == 1 || $0 == "## " v; next} p' CHANGELOG.md > notes.md
+          ls -l dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Zoop $V" --notes-file notes.md

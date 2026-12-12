@@ -41,7 +41,7 @@ The Linux build is made in Valve's Steam Runtime, so it runs on most distros fro
 
 Steam Deck
 ----------
-1. In Desktop Mode, unzip `zoop-linux-x86_64.tar.gz` somewhere, for example `~/Games/Zoop`.
+1. In Desktop Mode, unzip `zoop-0.1-linux-x86_64.tar.gz` somewhere, for example `~/Games/Zoop`.
 2. Put the game files in a `Zoop95` folder next to `zoop`.
 3. In Steam, **Add a Non-Steam Game**, browse to `zoop` and add it. `zoop.png` can be used as its icon.
 4. Go back to Game Mode and play.
@@ -103,6 +103,14 @@ Needs the Android SDK with NDK 26.3.11579264 and CMake 3.22.1 (Android Studio in
 
 For a signed release build, copy `android/keystore.properties.example` to `android/keystore.properties`, fill it in, then run `./gradlew assembleRelease`.
 Keep the keystore and that file out of the repo.
+
+Releases
+--------
+GitHub builds every push. Pushing a version tag (`v0.1`, the same as `versionName` in `android/app/build.gradle`)
+also publishes a release with the Linux, Windows and signed Android builds, and that version's part of the changelog.
+The APK is signed with these repository secrets (Settings > Secrets and variables > Actions):
+- `ZOOP_KEYSTORE_BASE64`: the .jks file in base64
+- `ZOOP_KEYSTORE_PASSWORD`, `ZOOP_KEY_ALIAS`, `ZOOP_KEY_PASSWORD`
 
 Source
 ------

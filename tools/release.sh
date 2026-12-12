@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds the release packages into release/:
-#   zoop-linux-x86_64.tar.gz  Linux and Steam Deck
-#   zoop-windows-x64.zip      needs MinGW-w64
-#   zoop-android.apk          needs ANDROID_HOME; signed with android/keystore.properties if it is there
+#   zoop-VERSION-linux-x86_64.tar.gz  Linux and Steam Deck
+#   zoop-VERSION-windows-x64.zip      needs MinGW-w64
+#   zoop-VERSION-android.apk          needs ANDROID_HOME; signed with android/keystore.properties if it is there
 # SDL2 is built in, so nothing else needs installing. No game files are included.
 #
 # The Linux build runs in Valve's Steam Runtime (sniper) with Docker or Podman when one is
@@ -12,6 +12,7 @@ set -e
 cd "$(dirname "$0")/.."
 root=$(pwd)
 sdl=2.32.10
+version=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
 sniper=registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
 mkdir -p release
 
@@ -50,7 +51,7 @@ mkdir -p release/zoop-linux-x86_64
 cp $linux/zoop packaging/linux/zoop.png packaging/linux/zoop.desktop release/zoop-linux-x86_64/
 strip release/zoop-linux-x86_64/zoop
 docs release/zoop-linux-x86_64
-(cd release && tar czf zoop-linux-x86_64.tar.gz zoop-linux-x86_64)
+(cd release && tar czf zoop-$version-linux-x86_64.tar.gz zoop-linux-x86_64)
 
 # Windows
 if command -v x86_64-w64-mingw32-gcc >/dev/null; then
@@ -63,7 +64,7 @@ if command -v x86_64-w64-mingw32-gcc >/dev/null; then
 	cp build-rel-win/zoop.exe release/zoop-windows-x64/
 	x86_64-w64-mingw32-strip release/zoop-windows-x64/zoop.exe
 	docs release/zoop-windows-x64
-	(cd release && rm -f zoop-windows-x64.zip && zip -qr zoop-windows-x64.zip zoop-windows-x64)
+	(cd release && rm -f zoop-$version-windows-x64.zip && zip -qr zoop-$version-windows-x64.zip zoop-windows-x64)
 else
 	echo "x86_64-w64-mingw32-gcc not found: skipping Windows"
 fi
@@ -72,11 +73,11 @@ fi
 if [ -n "$ANDROID_HOME" ]; then
 	if [ -f android/keystore.properties ]; then
 		(cd android && ./gradlew assembleRelease --console=plain -q)
-		cp android/app/build/outputs/apk/release/app-release.apk release/zoop-android.apk
+		cp android/app/build/outputs/apk/release/zoop-$version-android.apk release/
 	else
 		echo "android/keystore.properties not found: making a debug signed APK"
 		(cd android && ./gradlew assembleDebug --console=plain -q)
-		cp android/app/build/outputs/apk/debug/app-debug.apk release/zoop-android.apk
+		cp android/app/build/outputs/apk/debug/zoop-$version-android-debug.apk release/
 	fi
 else
 	echo "ANDROID_HOME not set: skipping Android"
