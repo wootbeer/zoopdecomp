@@ -338,15 +338,14 @@ void LogoLetterPlace(DWORD x, DWORD y, WORD *cells, DWORD first, DWORD count)
     SPRITE *sp;
 
     for (k = 0; k < count; k++) {
-        sp = &GSprite[first];
-        first++;
+        sp = &GSprite[first++];
         sx = x + cells[0]*32;
         sy = y + cells[1]*32;
-        cells += 2;
         if (sx < 0 || sx > 607) sp->active = FALSE;
         if (sy < 0 || sy > 447) sp->active = FALSE;
         sp->x = sx;
         sp->y = sy;
+        cells += 2;
     }
 }
 
@@ -398,8 +397,8 @@ void LogoMove(void)
     DWORD i;
 
     for (i = 0; i < 4; i++) {
-        LogoX[i] += (LogoDirX[i]>>16) * LogoSpeedX[i];
-        LogoSpeedX[i] -= 0x4800;
+        LogoX[i] += LogoSpeedX[i] * (LogoDirX[i]>>16);
+        LogoSpeedX[i] = LogoSpeedX[i] - 0x4800;
         if (LogoSpeedX[i] < 0x4000) LogoSpeedX[i] = 0x4000;
         if (LogoDirX[i] < 0) {
             if ((LogoX[i]>>16) < LogoTargetX[i]) LogoX[i] = LogoTargetX[i] << 16;
@@ -407,8 +406,8 @@ void LogoMove(void)
         else {
             if ((LogoX[i]>>16) > LogoTargetX[i]) LogoX[i] = LogoTargetX[i] << 16;
         }
-        LogoY[i] += (LogoDirY[i]>>16) * LogoSpeedY[i];
-        LogoSpeedY[i] -= 0x6800;
+        LogoY[i] += LogoSpeedY[i] * (LogoDirY[i]>>16);
+        LogoSpeedY[i] = LogoSpeedY[i] - 0x6800;
         if (LogoSpeedY[i] < 0x4000) LogoSpeedY[i] = 0x4000;
         if (LogoDirY[i] < 0) {
             if ((LogoY[i]>>16) < LogoTargetY[i]) LogoY[i] = LogoTargetY[i] << 16;
@@ -616,8 +615,8 @@ void AudioScreen(void)
     if (SoundMusic == TRUE) {
         PalGroup[4].Pulse = FALSE;
         PalGroup[4].Flash = 0;
-        PalGroup[5].Flash = 0;
         PalGroup[5].Pulse = FALSE;
+        PalGroup[5].Flash = 0;
         PalGroupLit(5);
     }
     else {
@@ -671,8 +670,8 @@ void AudioScreen(void)
                         PalGroup[4].Pulse = FALSE;
                         PalGroup[4].Flash = 0;
                         PalGroupNormal(4);
-                        PalGroup[5].Flash = 0;
                         PalGroup[5].Pulse = FALSE;
+                        PalGroup[5].Flash = 0;
                         PalGroupLit(5);
                     }
                     else {
@@ -701,8 +700,8 @@ void AudioScreen(void)
                         PalGroup[3].Pulse = FALSE;
                         PalGroup[3].Flash = 0;
                         PalGroupNormal(3);
-                        PalGroup[2].Flash = 0;
                         PalGroup[2].Pulse = FALSE;
+                        PalGroup[2].Flash = 0;
                         PalGroupLit(2);
                     }
                     else {
@@ -731,8 +730,8 @@ void AudioScreen(void)
                         PalGroup[3].Pulse = FALSE;
                         PalGroup[3].Flash = 0;
                         PalGroupNormal(3);
-                        PalGroup[2].Flash = 0;
                         PalGroup[2].Pulse = FALSE;
+                        PalGroup[2].Flash = 0;
                         PalGroupLit(2);
                     }
                     else {
@@ -747,8 +746,8 @@ void AudioScreen(void)
                         PalGroup[4].Pulse = FALSE;
                         PalGroup[4].Flash = 0;
                         PalGroupNormal(4);
-                        PalGroup[5].Flash = 0;
                         PalGroup[5].Pulse = FALSE;
+                        PalGroup[5].Flash = 0;
                         PalGroupLit(5);
                     }
                     else {
@@ -775,8 +774,8 @@ void AudioScreen(void)
                 }
                 if (cursor == 1 && SoundFx == FALSE) {
                     PalGroup[3].Flash = 0;
-                    PalGroup[3].Pulse = FALSE;
                     PalGroupNormal(3);
+                    PalGroup[3].Pulse = FALSE;
                     PalGroup[2].Pulse = TRUE;
                     SoundFx = TRUE;
                 }
@@ -869,7 +868,7 @@ WORD PlayModeScreen(WORD mode)
 {
     WORD cursor, delay, exit;
     UWORD dir;
-    BOOL fire, moved;
+    BOOL moved;
 
     SPRITEResetAll();
     if (mode == LEVELPLAY) {
@@ -904,6 +903,8 @@ WORD PlayModeScreen(WORD mode)
     delay = 0;
     exit = 0;
     while (exit == 0) {
+        BOOL fire;
+
         PlayerResponse(&dir, &fire);
         if (KEY[K_ENTER]) fire = TRUE;
         if (KEY[K_ESC] == TRUE) exit = 9;
@@ -924,9 +925,9 @@ WORD PlayModeScreen(WORD mode)
                 PalGroup[cursor].Pulse = FALSE;
                 PalGroup[cursor].Flash = 0x7f;
                 cursor++;
-                PalPhase = 0xff;
-                PalGroup[cursor].Pulse = TRUE;
                 delay = 8;
+                PalGroup[cursor].Pulse = TRUE;
+                PalPhase = 0xff;
                 moved = TRUE;
             }
             if (moved) {
@@ -1086,13 +1087,13 @@ void ReadConfig(void)
     if (fp == NULL) {
         AuxInput = CONTROL_KEYBOARD;
         Key_Down = 0x2c;
+        Key_Up = 0x1e;
+        Key_Left = 0x33;
         Key_Right = 0x34;
         Key_Pause = 0x19;
-        Key_Up = 0x1e;
         Key_Fire = 0x1d;
         SoundFx = TRUE;
         SoundMusic = TRUE;
-        Key_Left = 0x33;
         return;
     }
     fread(&ConfigBuf, 1, sizeof(ZOOPCONFIG), fp);
@@ -1481,11 +1482,11 @@ UWORD TitleSequence(void)
         }
         if (choice == 1 && PlayModeScreen(0) == 1) {
             GameMode = CONTINUE;
-            return choice;
+            break;
         }
         if (choice == 3 && NetLobby() == TRUE) {
             GameMode = MULTI;
-            return choice;
+            break;
         }
         choice = MainMenu();
     }
@@ -1742,7 +1743,7 @@ void EnterName(BYTE *name, UWORD x, UWORD y, UWORD len)
 {
     BYTE  show[8];
     DWORD lastkey;
-    DWORD last;
+    WORD  last;
     BYTE  key[2];
     UWORD dir;
     WORD  wait;
@@ -1864,16 +1865,11 @@ void HiScoreEnterName(UWORD rank)
 // band 6 (returns 1, play again) or band 7 (returns 2, main menu; also Esc).
 UWORD HiScoreSequence(void)
 {
-    BYTE  num[32];
-    BYTE  digits[32];
-    BYTE  field[32];
     UWORD i;
+    SPRITE *sp;
     WORD  rank;
-    UWORD dir;
     UWORD y;
     BOOL  fire;
-    WORD  start;
-    UWORD j;
     WORD  sel;
     WORD  wait;
     WORD  done;
@@ -1882,13 +1878,16 @@ UWORD HiScoreSequence(void)
     LoadPalette("gfx\\conscor2.pal", MenuPal2);
     LoadPalette("gfx\\conscor3.pal", MenuPal3);
     LoadHiScores(GameMode == LEVELPLAY ? "hisclev.dat" : "hisccon.dat");     // PORT: file path
+    sp = GSprite;
     for (i = 0; i < 156; i++) {
-        GSprite[i].active = FALSE;
-        GSprite[i].update = FALSE;
-        GSprite[i].id = 0;
-        GSprite[i].dline = NOLINE;
+        sp->active = FALSE;
+        sp->update = FALSE;
+        sp->id = 0;
+        sp->dline = NOLINE;
+        sp++;
     }
-    PCXImageLoad(&BackPcx, GameMode == LEVELPLAY ? "gfx\\levscor1.imx" : "gfx\\conscor1.imx", buf1);
+    if (GameMode == LEVELPLAY) PCXImageLoad(&BackPcx, "gfx\\levscor1.imx", buf1);
+    else PCXImageLoad(&BackPcx, "gfx\\conscor1.imx", buf1);
     Copy2Svga(buf1);
     memcpy(buf2, buf1, 307200);
     PalGroupInit();
@@ -1898,6 +1897,12 @@ UWORD HiScoreSequence(void)
     // Rows: name, score (7 digits), kills (5), time, level (2)
     y = 128;
     for (i = 0; i < 5; i++) {
+        BYTE  num[32];
+        BYTE  digits[32];
+        BYTE  field[32];
+        WORD  start;
+        UWORD j;
+
         strcpy(num, "0000000");
         itoa(HiScores[i].score, digits, 10);
         strcat(num, digits);
@@ -1943,6 +1948,8 @@ UWORD HiScoreSequence(void)
     wait = 0;
     done = 0;
     while (done == 0) {
+        UWORD dir;
+
         PlayerResponse(&dir, &fire);
         if (KEY[K_ENTER]) fire = TRUE;
         if (KEY[K_ESC] == 1) done = 9;
@@ -2073,9 +2080,8 @@ void NetRankPlayers(void)
 // (columns 0, 9, 21, 31) at y 96
 void NetShowSelf(void)
 {
-    BYTE  num[32];
     BYTE  digits[32];
-    UWORD y;
+    DWORD y;
     DWORD i;
     WORD  start;
     BYTE  *name;
@@ -2090,6 +2096,8 @@ void NetShowSelf(void)
     }
     y = NetSlot * 64 + 96;
     if (name[0] != 0) {
+        BYTE  num[32];
+
         strcpy(digits, "0000000");
         itoa(NET_Player_Score, num, 10);
         strcat(digits, num);
@@ -2104,9 +2112,9 @@ void NetShowSelf(void)
         for (i = 0; i < 2; i++) NetLine[21 + i] = digits[start + i];
         itoa(NetRank[0], num, 10);
         NetLine[29 + i] = num[0];           // i is 2 here: column 31
-        FONTPrintNoSpace(64, y, NetLine);
+        FONTPrintNoSpace(64, (UWORD)y, NetLine);
     } else {
-        FONTPrint(64, y, NetLine);
+        FONTPrint(64, (UWORD)y, NetLine);
     }
     NetSlot++;
     if (NetSlot > 3) NetSlot = 0;
@@ -2116,9 +2124,8 @@ void NetShowSelf(void)
 // nodes. One line a frame.
 void NetShowNextPlayer(void)
 {
-    BYTE  num[32];
     BYTE  digits[32];
-    UWORD y;
+    DWORD y;
     DWORD i;
     WORD  start;
     BYTE  *name;
@@ -2139,6 +2146,8 @@ void NetShowNextPlayer(void)
             i++;
         }
         if (name[0] != 0) {
+            BYTE  num[32];
+
             strcpy(digits, "0000000");
             itoa(NETGetPlayerScore(NetSlot - 1), num, 10);
             strcat(digits, num);
@@ -2154,9 +2163,9 @@ void NetShowNextPlayer(void)
             itoa(NetRank[NetSlot], num, 10);
             NetLine[29 + i] = num[0];
         }
-        FONTPrintNoSpace(64, y, NetLine);
+        FONTPrintNoSpace(64, (UWORD)y, NetLine);
     } else {
-        FONTPrint(64, y, NetLine);
+        FONTPrint(64, (UWORD)y, NetLine);
     }
     NetSlot++;
     if (NetSlot > 3) NetSlot = 0;
@@ -2165,9 +2174,8 @@ void NetShowNextPlayer(void)
 // 0x232d0 Same for the "slots taken" screen: lines 0-3 are nodes 0-3
 void NetShowNextSlot(void)
 {
-    BYTE  num[32];
     BYTE  digits[32];
-    UWORD y;
+    DWORD y;
     DWORD i;
     WORD  start;
     BYTE  *name;
@@ -2184,6 +2192,8 @@ void NetShowNextSlot(void)
             i++;
         }
         if (name[0] != 0) {
+            BYTE  num[32];
+
             strcpy(digits, "0000000");
             itoa(NETGetPlayerScore(NetSlot), num, 10);
             strcat(digits, num);
@@ -2199,9 +2209,9 @@ void NetShowNextSlot(void)
             itoa(NetRank[NetSlot], num, 10);
             NetLine[29 + i] = num[0];
         }
-        FONTPrintNoSpace(64, y, NetLine);
+        FONTPrintNoSpace(64, (UWORD)y, NetLine);
     } else {
-        FONTPrint(64, y, NetLine);
+        FONTPrint(64, (UWORD)y, NetLine);
     }
     NetSlot++;
     if (NetSlot > 3) NetSlot = 0;
@@ -2251,6 +2261,7 @@ BOOL NetLobby(void)
     WORD  sel;
     WORD  wait;
     UWORD i;
+    SPRITE *sp;
 
     if (!NET_Installed) return FALSE;
     NET_Player_Type = NET_NO_PLAYER;
@@ -2263,11 +2274,13 @@ BOOL NetLobby(void)
     LoadPalette("gfx\\netplay1.pal", MenuPal1);
     LoadPalette("gfx\\netplay2.pal", MenuPal2);
     LoadPalette("gfx\\netplay3.pal", MenuPal3);
+    sp = GSprite;
     for (i = 0; i < 156; i++) {
-        GSprite[i].active = FALSE;
-        GSprite[i].update = FALSE;
-        GSprite[i].id = 0;
-        GSprite[i].dline = NOLINE;
+        sp->active = FALSE;
+        sp->update = FALSE;
+        sp->id = 0;
+        sp->dline = NOLINE;
+        sp++;
     }
     PCXImageLoad(&BackPcx, "gfx\\netplay1.imx", buf1);
     Copy2Svga(buf1);
@@ -2340,9 +2353,9 @@ BOOL NetLobby(void)
                 SoundPlayQuiet(36);
                 sel--;
                 PalGroup[2].Pulse = FALSE;
-                PalGroup[3].Pulse = TRUE;
                 PalGroup[2].Flash = 0x7f;
                 PalPhase = 0xff;
+                PalGroup[3].Pulse = TRUE;
                 wait = 8;
             }
             if (dir == PLAYERDOWN && sel < 3) {

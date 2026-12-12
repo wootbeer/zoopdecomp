@@ -289,13 +289,12 @@ BOOL MorphPalStep(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
     UWORD p=0;
     WORD pval,pcmp;
     BOOL done=FALSE,change;
-    UWORD i,sp;
 
     done=TRUE;
-    for(i=0;i<768;i+=3) {
+    for(UWORD i=0;i<768;i+=3) {
         if((i>=st*3) && (i<=en*3)) {
             change=FALSE;
-            for(sp=i;sp<i+3;sp++) {
+            for(UWORD sp=i;sp<i+3;sp++) {
                 if(GPalette[sp] != palette[sp]) {
                     pval=GPalette[sp];
                     pcmp=palette[sp];
@@ -341,15 +340,14 @@ void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 {
     UWORD p=0;
     BOOL done=FALSE;
-    UWORD i,sp;
 
     // BUG: p is not reset per pass; harmless because PalDac only uses its low byte and a pass is 256 colours
     while(!done) {
         done=TRUE;
         GRAPHICUpdate();
-        for(i=0;i<768;i+=3) {
+        for(UWORD i=0;i<768;i+=3) {
             if((i>=st*3) && (i<=en*3)) {
-                for(sp=0;sp<speed;sp++) {
+                for(UWORD sp=0;sp<speed;sp++) {
                     if(GPalette[i]!=palette[i]) {
                         if(GPalette[i]<palette[i]) GPalette[i]++;
                         else GPalette[i]--;
@@ -1441,7 +1439,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
+			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1465,7 +1463,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
+			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1488,7 +1486,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
+			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -1511,7 +1509,7 @@ void MoveLine(UWORD l,WORD mx,WORD my,WORD cx,WORD cy,WORD anm)
 			   	s->xmov=mx; s->ymov=my;
 			   	s->xcnt=cx; s->ycnt=cy;
 			   	if(s->id<BONUSB) SPRITENewAnim(QMove[i],anm,1);
-			   	else SPRITENewAnim(QMove[i],(5 * NET_Game),1);
+			   	else SPRITENewAnim(QMove[i],(NET_Game * 5),1);
 			   	s->walk=TRUE;
 			   	WalkLine=l;
 					}
@@ -2074,8 +2072,8 @@ UWORD CheckCollision(UWORD l,WORD xoff,WORD yoff)
   	s=&GSprite[0];
   	e=&GSprite[1];
   	sx=s->x+xoff; sy=s->y+yoff;
-  	r=(l-1)>>2;
   	sxx=sx+32; syy=sy+32;
+  	r=(l-1)>>2;
 
   	if(GLine[l-1].count==0) return(0);
   	cl=0;
@@ -2365,6 +2363,7 @@ void Event_Pause()
   	UWORD p[10],i;
 	SPRITE *s;
 	BOOL DoFly;
+	UWORD j;    // own counter for the walk loop below (not i): matches the register use
 
 	if( ! EVENT_Pause ) return;
 	if( GPlayerMode != INMIDDLE ) return;
@@ -2377,7 +2376,7 @@ void Event_Pause()
 
 	FireEnableStatus=FALSE;
 
-	for( i=0; i<16 && WalkLine != -1; i++ ) {
+	for( j=0; j<16 && WalkLine != -1; j++ ) {
       GControlPlayer();
    	MonitorWalking();
 		PANELUpdate();
@@ -2503,12 +2502,13 @@ static INLINE BOOL BoxCol( DWORD b1xl, DWORD b1yl, DWORD b1xh, DWORD b1yh, DWORD
 // 0x1552c
 void ExplodeBomb1(WORD sx,WORD sy)
 {
-  	SPRITE *e;
+  	SPRITE *s,*e;
   	BOOL EXP;
   	UWORD i;
   	WORD ex,ey,exx,eyy;
 	DWORD b1yl, b1xl, b1yh, b1xh;
 
+  	s=&GSprite[0];  // unused (as in ZOOP.OLD); the dead store still steers Watcom's register choice
   	e=&GSprite[1];
 
 	b1yl = sy - 20; b1yh = b1yl + 70;
@@ -2542,7 +2542,7 @@ void ExplodeBomb1(WORD sx,WORD sy)
 				e->ymov=0;
 				SPRITENewAnim(i,0,0);
         		LastLineKill=e->line;
-				if(HoldLine==e->line) {
+				if(e->line==HoldLine) {
 					if(AppearCount > 16) AppearCount=16;
 					}
 
@@ -2603,7 +2603,6 @@ void ExplodeBomb3(WORD q,WORD id)
 {
   	SPRITE *e;
   	UWORD i;
-  	UWORD ex,ey;
 
   	e=&GSprite[1];
 
@@ -2612,7 +2611,7 @@ void ExplodeBomb3(WORD q,WORD id)
       	if(e->id==BOMB1 || e->id==BOMB2 || e->id==BOMB3) {
 				if(e->id==BOMB1) {
 	  				e->id=0;
-	  				ex=e->x; ey=e->y;
+	  				UWORD ex=e->x, ey=e->y;
 	  				ExplodeBomb1(ex,ey);
 	  				}
 				}
@@ -2968,8 +2967,10 @@ void DoSingleBonus()
   	GMorphPal(128,192,8,(UBYTE *) WPalette);  //Strobe while flash
   	GMorphPal(0,255,8,(UBYTE *) BackPcx.palette);
 
-  	do r1=rand() & 0xff; while (r1==0);
-  	do r2=rand() & 16; while (r2==0);
+  	r1=rand() & 0xff;
+  	while (r1==0) r1=rand() & 0xff;
+  	r2=rand() & 16;
+  	while (r2==0) r2=rand() & 16;
 
   	NSel=1;
   	while(NSel!=0) {
@@ -3895,71 +3896,74 @@ UWORD GPlayerCollision(void)
 // 0x17b58
 void JoystickResponse(UWORD *d, BOOL *f)
 {
-    DWORD jx, jy;
+    DWORD jx;
 
-    jx = 0;
-    jy = 0;
+    {
+        DWORD jy;   // in a block: gives the original's register choice
 
-    if (Joy.JOY1x < (JoyNormalx - (JoyNormalx / 4))) jx = -1;
-    if (Joy.JOY1x > (JoyNormalx + (JoyNormalx / 4))) jx = 1;
-    if (Joy.JOY1y < (JoyNormaly - (JoyNormaly / 4))) jy = -1;
-    if (Joy.JOY1y > (JoyNormaly + (JoyNormaly / 4))) jy = 1;
+        jx = jy = 0;
 
-    if ((Joy.JOYd1 & JOYafire) == JOYafire) *f = TRUE;
-    else *f = FALSE;
+        if (Joy.JOY1x < (JoyNormalx - (JoyNormalx / 4))) jx = -1;
+        if (Joy.JOY1x > (JoyNormalx + (JoyNormalx / 4))) jx = 1;
+        if (Joy.JOY1y < (JoyNormaly - (JoyNormaly / 4))) jy = -1;
+        if (Joy.JOY1y > (JoyNormaly + (JoyNormaly / 4))) jy = 1;
 
-    //Continual direction check
-    if (jx == 1 && JoyLastMov == PLAYERRIGHT) {
-        *d = PLAYERRIGHT;
-        return;
-    }
+        if ((Joy.JOYd1 & JOYafire) == JOYafire) *f = TRUE;
+        else *f = FALSE;
 
-    if (jx == -1 && JoyLastMov == PLAYERLEFT) {
-        *d = PLAYERLEFT;
-        return;
-    }
-
-    if (jy == 1 && JoyLastMov == PLAYERDOWN) {
-        *d = PLAYERDOWN;
-        return;
-    }
-
-    if (jy == -1 && JoyLastMov == PLAYERUP) {
-        *d = PLAYERUP;
-        return;
-    }
-
-    //Diagonal check
-    if (jx != 0 && jy != 0) {
-        switch (JoyLastMov) {
-            case PLAYERUP:
-                if (jx == -1) *d = PLAYERLEFT;
-                if (jx == 1) *d = PLAYERRIGHT;
-                break;
-            case PLAYERDOWN:
-                if (jx == -1) *d = PLAYERLEFT;
-                if (jx == 1) *d = PLAYERRIGHT;
-                break;
-            case PLAYERLEFT:
-                if (jy == -1) *d = PLAYERUP;
-                if (jy == 1) *d = PLAYERDOWN;
-                break;
-            case PLAYERRIGHT:
-                if (jy == -1) *d = PLAYERUP;
-                if (jy == 1) *d = PLAYERDOWN;
-                break;
+        //Continual direction check
+        if (jx == 1 && JoyLastMov == PLAYERRIGHT) {
+            *d = PLAYERRIGHT;
+            return;
         }
-        JoyLastMov = *d;
-        return;
+
+        if (jx == -1 && JoyLastMov == PLAYERLEFT) {
+            *d = PLAYERLEFT;
+            return;
+        }
+
+        if (jy == 1 && JoyLastMov == PLAYERDOWN) {
+            *d = PLAYERDOWN;
+            return;
+        }
+
+        if (jy == -1 && JoyLastMov == PLAYERUP) {
+            *d = PLAYERUP;
+            return;
+        }
+
+        //Diagonal check
+        if (jx != 0 && jy != 0) {
+            switch (JoyLastMov) {
+                case PLAYERUP:
+                    if (jx == -1) *d = PLAYERLEFT;
+                    if (jx == 1) *d = PLAYERRIGHT;
+                    break;
+                case PLAYERDOWN:
+                    if (jx == -1) *d = PLAYERLEFT;
+                    if (jx == 1) *d = PLAYERRIGHT;
+                    break;
+                case PLAYERLEFT:
+                    if (jy == -1) *d = PLAYERUP;
+                    if (jy == 1) *d = PLAYERDOWN;
+                    break;
+                case PLAYERRIGHT:
+                    if (jy == -1) *d = PLAYERUP;
+                    if (jy == 1) *d = PLAYERDOWN;
+                    break;
+            }
+            JoyLastMov = *d;
+            return;
+        }
+
+        //Directional movement
+        if (jx == -1) *d = PLAYERLEFT;
+        if (jx == 1) *d = PLAYERRIGHT;
+        if (jy == -1) *d = PLAYERUP;
+        if (jy == 1) *d = PLAYERDOWN;
+
+        if (*d != 0) JoyLastMov = *d;
     }
-
-    //Directional movement
-    if (jx == -1) *d = PLAYERLEFT;
-    if (jx == 1) *d = PLAYERRIGHT;
-    if (jy == -1) *d = PLAYERUP;
-    if (jy == 1) *d = PLAYERDOWN;
-
-    if (*d != 0) JoyLastMov = *d;
 }
 
 //---------------------------------------------------------------------------
@@ -4013,24 +4017,28 @@ void MOUSEGet(WORD *Mx, WORD *My, UWORD *Mb)
 // 0x17e38
 void MouseResponse(UWORD *d, BOOL *f)
 {
-    WORD mx, my;
-    UWORD mb;
+    WORD mx;
 
     if (MouseFound) {
-        MOUSEGet(&mx, &my, &mb);
+        WORD my;
+        {
+            UWORD mb;   // mx, my, mb in nested blocks: gives the original's stack layout
 
-        if (abs(mx) > abs(my)) {    //Find the most pushed in direction
-            if (mx < -2) *d = PLAYERLEFT;
-            if (mx > 2) *d = PLAYERRIGHT;
-        }
-        else {
-            if (my < -2) *d = PLAYERUP;
-            if (my > 2) *d = PLAYERDOWN;
-        }
+            MOUSEGet(&mx, &my, &mb);
 
-        // BUG: MOUSE_BUTTON_LEFT is 0xfffd, so any button but the right one fires
-        if ((mb & MOUSE_BUTTON_LEFT) != 0) *f = TRUE;
-        else *f = FALSE;
+            if (abs(mx) > abs(my)) {    //Find the most pushed in direction
+                if (mx < -2) *d = PLAYERLEFT;
+                if (mx > 2) *d = PLAYERRIGHT;
+            }
+            else {
+                if (my < -2) *d = PLAYERUP;
+                if (my > 2) *d = PLAYERDOWN;
+            }
+
+            // BUG: MOUSE_BUTTON_LEFT is 0xfffd, so any button but the right one fires
+            if ((mb & MOUSE_BUTTON_LEFT) != 0) *f = TRUE;
+            else *f = FALSE;
+        }
     }
 }
 
@@ -4565,7 +4573,7 @@ void KillPlayer(void)
 void PadLeadingZeros(BYTE *s, UWORD l)
 {
     UWORD pos, len;
-    BYTE tmpa[32], tmpb[32];
+    BYTE tmpa[32];
     BYTE *p;
 
     strcpy(tmpa, "0000000000");
@@ -4574,15 +4582,20 @@ void PadLeadingZeros(BYTE *s, UWORD l)
     len = strlen(tmpa);
     pos = len - l;
 
-    p = &tmpb[0];
-    while (pos != len) {
-        *(p++) = tmpa[pos];
-        pos++;
+    {
+        // tmpb in its own block: the original has it above tmpa on the stack
+        BYTE tmpb[32];
+
+        p = &tmpb[0];
+        while (pos != len) {
+            *(p++) = tmpa[pos];
+            pos++;
+        }
+        // BUG: should be tmpb[l]; tmpb[l..len-1] is uninitialised stack, so s
+        // gets garbage after its l digits (callers only read the first l)
+        tmpb[pos] = 0;
+        strcpy(s, tmpb);
     }
-    // BUG: should be tmpb[l]; tmpb[l..len-1] is uninitialised stack, so s
-    // gets garbage after its l digits (callers only read the first l)
-    tmpb[pos] = 0;
-    strcpy(s, tmpb);
 }
 
 //---------------------------------------------------------------------------
@@ -4915,7 +4928,7 @@ void CreateEnemyLeadIn(void)
 void VertCopy(WORD x,WORD y,WORD w,WORD h,WORD bottom)
 {
 	TUPDATE *m1,*m2;
-	UDWORD pos1,pos2,i;
+	UDWORD i;
 	UDWORD tstart,tend,bstart,bend;
 
 	if(y<0) y=0;
@@ -4924,15 +4937,18 @@ void VertCopy(WORD x,WORD y,WORD w,WORD h,WORD bottom)
 	if(x<0) x=0;
 	if(w>639) w=639;
 
-	// Copy the bitmap
+	// Copy the bitmap (pos1/pos2 in a block: gives the original's stack layout)
+	{
+		UDWORD pos1,pos2;
 
-	pos1=Yoffset[y] + x;
-	pos2=Yoffset[y] + x+w;
-	for(i=0;i<h+1;i++) {
-		*(buf1+pos1)=*(buf2+pos1);
-		*(buf1+pos2)=*(buf2+pos2);
-		pos1+=640; pos2+=640;
-		}
+		pos1=Yoffset[y] + x;
+		pos2=Yoffset[y] + x+w;
+		for(i=0;i<h+1;i++) {
+			*(buf1+pos1)=*(buf2+pos1);
+			*(buf1+pos2)=*(buf2+pos2);
+			pos1+=640; pos2+=640;
+			}
+	}
 
 	// Now update map positions
 
@@ -5023,80 +5039,89 @@ void THorzCopy(WORD x,WORD y,WORD w)
 // 0x19c7c new level background: grow a rectangle out from the centre of the play area
 void RectGrow(void)
 {
-	UDWORD i,j;
-	DWORD x,y;
-	DWORD w,h;
 	DWORD v;
+	UDWORD j;
 
 	memcpy(buf2,buf3,307200);
 	GSprite[0].forcedupdate=TRUE;
 	SPRITEPrepare();
 	SPRITEUpdateBuffer2();
 
-	v=1<<16;
-	x=319-64; y=223-64;
-	w=129; h=129;
+	// the nested blocks give the original's stack layout
+	{
+		DWORD x,y;
+		DWORD w;
 
-	while(x>0) {
-		WaitTimer();                    // PORT: frame pacing on TimerCount
-		NET_Update();
-		MAPRefresh();
+		{
+			DWORD h;
+			UDWORD i;
 
-		for(i=0;i<(v>>16);i++) {
-			if(y>0) {
-				for(j=0;j<3;j++) {
-					HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
+			v=1<<16;
+			x=319-64; y=223-64;
+			w=129; h=129;
+
+			while(x>0) {
+				WaitTimer();                    // PORT: frame pacing on TimerCount
+				NET_Update();
+				MAPRefresh();
+
+				for(i=0;i<(v>>16);i++) {
+					if(y>0) {
+						for(j=0;j<3;j++) {
+							HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
+							}
+						}
+					if(x>0) {
+						for(j=0;j<4;j++) {
+							VertCopy(x-j,y-j,w+(j*2),h+(j*2),447);
+							}
+						}
+					x-=4; w+=8;
+					y-=3; h+=6;
+
+					if(x<0 && y<0) break;
 					}
+				v+=4096;
+				BACKMapRefresh();
 				}
-			if(x>0) {
-				for(j=0;j<4;j++) {
-					VertCopy(x-j,y-j,w+(j*2),h+(j*2),447);
-					}
-				}
-			x-=4; w+=8;
-			y-=3; h+=6;
 
-			if(x<0 && y<0) break;
-			}
-		v+=4096;
-		BACKMapRefresh();
+			MAPRefresh();
+
+			for( i=0; i<33; i++ ) {
+				HorzCopy(0,0,640,447+i);
+				}
+
+			BACKMapRefresh();
+
+			v=1<<16;
+			x=319; y=223;
+			w=1; h=1;
+
+			while(x>319-64) {
+				WaitTimer();                    // PORT: frame pacing on TimerCount
+				MAPRefresh();
+
+				for(i=0;i<(v>>16);i++) {
+					if(y>0) {
+						for(j=0;j<4;j++) {
+							HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
+							}
+						}
+					if(x>0) {
+						for(j=0;j<4;j++) {
+							VertCopy(x-j,y-j,w+(j*2),h+(j*2),446);
+							}
+						}
+					x-=4; w+=8;
+					y-=4; h+=8;
+
+					if(x<0) break;
+					}
+				v+=4096;
+				BACKMapRefresh();
+				}
 		}
-
-	MAPRefresh();
-
-	for( i=0; i<33; i++ ) {
-		HorzCopy(0,0,640,447+i);
-		}
-
-	BACKMapRefresh();
-
-	v=1<<16;
-	x=319; y=223;
-	w=1; h=1;
-
-	while(x>319-64) {
-		WaitTimer();                    // PORT: frame pacing on TimerCount
-		MAPRefresh();
-
-		for(i=0;i<(v>>16);i++) {
-			if(y>0) {
-				for(j=0;j<4;j++) {
-					HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
-					}
-				}
-			if(x>0) {
-				for(j=0;j<4;j++) {
-					VertCopy(x-j,y-j,w+(j*2),h+(j*2),446);
-					}
-				}
-			x-=4; w+=8;
-			y-=4; h+=8;
-
-			if(x<0) break;
-			}
-		v+=4096;
-		BACKMapRefresh();
-		}
+	}
 	BACKMapRefresh();
 	MAPRefresh();
 
@@ -5110,40 +5135,44 @@ void RectGrow(void)
 void RectGrowFullScreen(void)
 {
 	UDWORD i,j;
-	DWORD x,y;
-	DWORD w,h;
 	DWORD v;
 
 	memcpy(buf2,buf3,307200);
 
-	v=1<<16;
-	x=319; y=239;
-	w=1; h=1;
+	// x,y,w,h in a block: gives the original's stack layout
+	{
+		DWORD x,y;
+		DWORD w,h;
 
-	while(x>0) {
-		WaitTimer();                    // PORT: frame pacing on TimerCount
-		NET_Update();
-		MAPRefresh();
+		v=1<<16;
+		x=319; y=239;
+		w=1; h=1;
 
-		for(i=0;i<(v>>16);i++) {
-			if(y>0) {
-				for(j=0;j<4;j++) {
-					HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
+		while(x>0) {
+			WaitTimer();                    // PORT: frame pacing on TimerCount
+			NET_Update();
+			MAPRefresh();
+
+			for(i=0;i<(v>>16);i++) {
+				if(y>0) {
+					for(j=0;j<4;j++) {
+						HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
+						}
 					}
-				}
-			if(x>0) {
-				for(j=0;j<4;j++) {
-					VertCopy(x-j,y-j,w+(j*2),h+(j*2),479);
+				if(x>0) {
+					for(j=0;j<4;j++) {
+						VertCopy(x-j,y-j,w+(j*2),h+(j*2),479);
+						}
 					}
-				}
-			x-=4; w+=8;
-			y-=4; h+=8;
+				x-=4; w+=8;
+				y-=4; h+=8;
 
-			if(x<0) break;
+				if(x<0) break;
+				}
+			v+=4096;
+			BACKMapRefresh();
 			}
-		v+=4096;
-		BACKMapRefresh();
-		}
+	}
 	BACKMapRefresh();
 	MAPRefresh();
 

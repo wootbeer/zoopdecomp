@@ -86,7 +86,7 @@ void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
 {
     UWORD y;
 
-    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + p->width * y, fp);
+    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + y * p->width, fp);
 }
 
 // 0x1033c PCXIMAGE::ReadLine: RLE decode one line of linebytes bytes.
@@ -162,15 +162,20 @@ void GFXRead(GFX *g, void *buf, DWORD size)
 // Nothing is checked after the fopen; the tag searches' results are ignored.
 BOOL GFXLoad(GFX *g, char *name)
 {
-    DWORD numobjs, numframes, numgfx, numanims, numsteps, size;
-    UWORD o, i, a, s, len;
-    UWORD frame, width, height, p1, p2, p3;
+    // The nested blocks below only place the declarations: with them
+    // WATCOM 10.0 gives the locals the stack slots the original has
+    // (slots follow the order the compiler first meets the variables).
+    DWORD numobjs;
+    UWORD frame;
 
     // PORT: file path
     g->fp = fopen(name, "rb");
     if (g->fp == NULL) return FALSE;
 
     GFXSkip(g, 10);                             // "OUT-DATA", version
+    {
+    UWORD o, width;
+
     GFXReadDword(g, &numobjs);
     g->OBJList = (OBJECT *)malloc(numobjs * sizeof(OBJECT));
 
@@ -186,8 +191,15 @@ BOOL GFXLoad(GFX *g, char *name)
         // Frame list: frame number (1-based) -> image index
         GFXFind(g, "FRAM");
         GFXSkip(g, 3);
+        {
+        DWORD numframes;
+        UWORD height;
+
         GFXReadDword(g, &numframes);
         g->OBJList[o].FRMList = (UWORD *)malloc(numframes * sizeof(UWORD));
+        {
+        UWORD i;
+
         for (i = 0; i < numframes; i++) {
             GFXSkip(g, 14);
             GFXReadWord(g, &frame);
@@ -196,9 +208,19 @@ BOOL GFXLoad(GFX *g, char *name)
         }
 
         // Images in the compiled sprite format
+        {
+        DWORD numgfx;
+
         GFXFind(g, "GFXD");
         GFXSkip(g, 7);
+        {
+        DWORD numanims;
+
         GFXReadWord(g, &width);
+        {
+        DWORD numsteps;
+        UWORD p2;
+
         GFXReadWord(g, &height);
         GFXReadWord(g, &frame);                 // not used
         g->OBJList[o].unk_00 = width;
@@ -206,6 +228,8 @@ BOOL GFXLoad(GFX *g, char *name)
         GFXReadDword(g, &numgfx);
         g->OBJList[o].GData = (UBYTE **)malloc(numgfx * sizeof(UBYTE *));
         for (i = 0; i < numgfx; i++) {
+            DWORD size;
+
             GFXReadDword(g, &size);
             g->OBJList[o].GData[i] = (UBYTE *)malloc(size);
             GFXRead(g, g->OBJList[o].GData[i], size);
@@ -217,15 +241,26 @@ BOOL GFXLoad(GFX *g, char *name)
         g->OBJList[o].numanims = numanims;
         g->OBJList[o].ASpeed = (UWORD *)malloc(numanims * sizeof(UWORD));
         g->OBJList[o].AData = (ANIM **)malloc(numanims * sizeof(ANIM *));
+        {
+        UWORD a;
+
         for (a = 0; a < numanims; a++) {
+            UWORD len;
+
             // Name, NUL terminated, padded to an even length
             len = 0;
             while ((UBYTE)fgetc(g->fp) != 0) len++;
             if ((len & 1) == 0) fgetc(g->fp);
 
             GFXReadWord(g, &g->OBJList[o].ASpeed[a]);
+            {
+            UWORD p1;
+
             GFXReadDword(g, &numsteps);
             g->OBJList[o].AData[a] = (ANIM *)malloc(numsteps * sizeof(ANIM));
+            {
+            UWORD s, p3;
+
             for (s = 0; s < numsteps; s++) {
                 GFXReadWord(g, &p1);
                 GFXReadWord(g, &p2);
@@ -234,7 +269,16 @@ BOOL GFXLoad(GFX *g, char *name)
                 g->OBJList[o].AData[a][s].p2 = p2;
                 g->OBJList[o].AData[a][s].p3 = p3;
             }
+            }
+            }
         }
+        }
+        }
+        }
+        }
+        }
+        }
+    }
     }
 
     fclose(g->fp);
@@ -301,16 +345,15 @@ void SoundLoad(char *name, DWORD seqnum)
 void SoundPlay(UWORD n)
 {
     SOUNDENTRY *se;
-    UWORD i;
     BOOL found;
 
-    if (SoundInstalled == TRUE && SoundFx == TRUE) {
+    if (SoundInstalled != FALSE && SoundFx != FALSE) {
         se = &SoundTable[n];
         found = FALSE;
-        for (i = 0; i < 15; i++) {
-            if (AIL_sequence_status(SoundSeq[i + 1]) == SEQ_DONE) {
+        for (n = 0; n < 15; n++) {          // n reused as the channel counter
+            if (AIL_sequence_status(SoundSeq[n + 1]) == SEQ_DONE) {
                 found = TRUE;
-                se->seq = SoundSeq[i + 1];
+                se->seq = SoundSeq[n + 1];
                 break;
             }
         }
@@ -326,16 +369,15 @@ void SoundPlay(UWORD n)
 void SoundPlayQuiet(UWORD n)
 {
     SOUNDENTRY *se;
-    UWORD i;
     BOOL found;
 
-    if (SoundInstalled == TRUE && SoundFx == TRUE) {
+    if (SoundInstalled != FALSE && SoundFx != FALSE) {
         se = &SoundTable[n];
         found = FALSE;
-        for (i = 0; i < 15; i++) {
-            if (AIL_sequence_status(SoundSeq[i + 1]) == SEQ_DONE) {
+        for (n = 0; n < 15; n++) {          // n reused as the channel counter
+            if (AIL_sequence_status(SoundSeq[n + 1]) == SEQ_DONE) {
                 found = TRUE;
-                se->seq = SoundSeq[i + 1];
+                se->seq = SoundSeq[n + 1];
                 break;
             }
         }

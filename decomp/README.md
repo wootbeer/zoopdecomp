@@ -70,16 +70,22 @@ Byte-identical functions with WATCOM 10.0 (`tools/build.sh src/FILE.c`):
 
 | Module      | Matching |
 |-------------|----------|
-| zoop.c      | 84 / 130 |
-| front.c     | 26 / 53  |
-| gfxsound.c  | 18 / 24  |
+| zoop.c      | 92 / 130 |
+| front.c     | 31 / 53  |
+| gfxsound.c  | 20 / 24  |
+| **total**   | **143 / 207** |
 
 What is left:
-- `xor ah, ah` emitted before `and al, N` instead of after, in about 15 functions
-- stack slot order of locals
+- instruction scheduling: `xor ah, ah` before or after `and al, N`, a constant loaded just before or just after a call, the order of two stores.
+  About 40 of the 64 remaining functions differ only in this way, and no source change moves it, so it most likely comes from a different patch level of the compiler
+- stack slot or register choice in the bigger functions (EnterName, GControlPlayer, GPlayerCollision, PANELUpdate, CreateEnemy, DoBlowUpBonus, GFXLoad)
+- `main`: its body matches, but the exe also has out-of-line copies of RandLine, RandQuad and HZClock after it (80 bytes), which wpp emits only when they are non-static `inline` functions
 - `imul` for `i * 65536` where the original has `shl` (Copy2Svga); 10.0a or another patch level may differ here
 
 Notes from the matching so far:
+- Locals are given stack slots when their enclosing `{ }` block opens, in reverse order of first use, and then sorted by size with an unstable sort.
+  So the one lever on slot order is which block a variable is declared in: many functions matched once a local moved into an inner block, as ZOOP.OLD often does (`for (UWORD i = ...)`, `{ UWORD ex = e->x, ey = e->y; ... }`).
+- Reusing a parameter as a loop counter, as the original does in SoundPlay, changes which register it lives in.
 - Initialisers matter, declaration order and names do not: `int x = 0;` versus a later `x = 0;` changes when the code generator first sees x, and with it registers and stack slots.
 - Stack slots and register choice come out of unstable sorts in the code generator (as in Open Watcom's), so they shift only when the set of temporaries changes.
 - Watcom merges identical function tails across functions, so a change in one function can move another's `ret` jumps.
