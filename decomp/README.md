@@ -71,17 +71,17 @@ Calling conventions seen in the exe:
 
 Progress
 --------
-Byte-identical functions with WATCOM 10.0 (`tools/build.sh src/FILE.c`):
+Byte-identical functions with WATCOM 10.0a (`tools/build.sh src/FILE.c`):
 
 | Module      | Matching |
 |-------------|----------|
-| zoop.c      | 100 / 130 |
-| front.c     | 40 / 53  |
+| zoop.c      | 104 / 130 |
+| front.c     | 41 / 53  |
 | gfxsound.c  | 20 / 24  |
-| **total**   | **160 / 207** |
+| **total**   | **165 / 207** |
 
 What is left:
-- functions whose source was tuned against the 10.0 beta compiler before 10.0a was found (GMorphPal, VertCopy, JoystickResponse, RectGrowFullScreen, ...): they need retuning
+- functions whose source was tuned against the 10.0 beta compiler before 10.0a was found (GMorphPal, JoystickResponse, ExplodeBomb3, ...): they need retuning
 - stack slot or register choice in the bigger functions
 - `main`: its body matches, but the exe also has out-of-line copies of RandLine, RandQuad and HZClock after it (80 bytes), which wpp emits only when they are non-static `inline` functions
 - Watcom merges identical function tails across functions, so a few functions differ only in a jump into a neighbour's tail

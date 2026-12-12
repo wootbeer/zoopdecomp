@@ -288,13 +288,14 @@ BOOL MorphPalStep(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 {
     UWORD p=0;
     WORD pval,pcmp;
-    BOOL done=FALSE,change;
+    BOOL done=FALSE,change=FALSE;
+    UWORD i,sp;
 
     done=TRUE;
-    for(UWORD i=0;i<768;i+=3) {
+    for(i=0;i<768;i+=3) {
         if((i>=st*3) && (i<=en*3)) {
             change=FALSE;
-            for(UWORD sp=i;sp<i+3;sp++) {
+            for(sp=i;sp<i+3;sp++) {
                 if(GPalette[sp] != palette[sp]) {
                     pval=GPalette[sp];
                     pcmp=palette[sp];
@@ -306,9 +307,9 @@ BOOL MorphPalStep(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
                         pval-=speed;
                         if(pval < pcmp) pval=pcmp;
                         }
+                    GPalette[sp]=pval;
                     done=FALSE;
                     change=TRUE;
-                    GPalette[sp]=pval;
                     }
                 }
             if(change) {
@@ -600,7 +601,7 @@ void WorkoutLine(SPRITE *s,UWORD x1,UWORD y1,UWORD x2,UWORD y2)
     else {
         xInc=xDiff/(yDiff>>16); yInc=1L<<16;
         }
-    if (x1 > x2) xInc= -xInc;
+    if (x2 < x1) xInc= -xInc;
     if (y2 < y1) yInc= -yInc;
     x=((DWORD) x1) << 16;  y=((DWORD) y1) << 16;
     x+=xInc; y+=yInc;
@@ -4928,7 +4929,7 @@ void CreateEnemyLeadIn(void)
 void VertCopy(WORD x,WORD y,WORD w,WORD h,WORD bottom)
 {
 	TUPDATE *m1,*m2;
-	UDWORD i;
+	UDWORD pos1,pos2,i;
 	UDWORD tstart,tend,bstart,bend;
 
 	if(y<0) y=0;
@@ -4937,18 +4938,15 @@ void VertCopy(WORD x,WORD y,WORD w,WORD h,WORD bottom)
 	if(x<0) x=0;
 	if(w>639) w=639;
 
-	// Copy the bitmap (pos1/pos2 in a block: gives the original's stack layout)
-	{
-		UDWORD pos1,pos2;
+	// Copy the bitmap
 
-		pos1=Yoffset[y] + x;
-		pos2=Yoffset[y] + x+w;
-		for(i=0;i<h+1;i++) {
-			*(buf1+pos1)=*(buf2+pos1);
-			*(buf1+pos2)=*(buf2+pos2);
-			pos1+=640; pos2+=640;
-			}
-	}
+	pos1=Yoffset[y] + x;
+	pos2=Yoffset[y] + x+w;
+	for(i=0;i<h+1;i++) {
+		*(buf1+pos1)=*(buf2+pos1);
+		*(buf1+pos2)=*(buf2+pos2);
+		pos1+=640; pos2+=640;
+		}
 
 	// Now update map positions
 
@@ -5135,44 +5133,40 @@ void RectGrow(void)
 void RectGrowFullScreen(void)
 {
 	UDWORD i,j;
+	DWORD x,y;
+	DWORD w,h;
 	DWORD v;
 
 	memcpy(buf2,buf3,307200);
 
-	// x,y,w,h in a block: gives the original's stack layout
-	{
-		DWORD x,y;
-		DWORD w,h;
+	v=1<<16;
+	x=319; y=239;
+	w=1; h=1;
 
-		v=1<<16;
-		x=319; y=239;
-		w=1; h=1;
+	while(x>0) {
+		WaitTimer();                    // PORT: frame pacing on TimerCount
+		NET_Update();
+		MAPRefresh();
 
-		while(x>0) {
-			WaitTimer();                    // PORT: frame pacing on TimerCount
-			NET_Update();
-			MAPRefresh();
-
-			for(i=0;i<(v>>16);i++) {
-				if(y>0) {
-					for(j=0;j<4;j++) {
-						HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
-						}
+		for(i=0;i<(v>>16);i++) {
+			if(y>0) {
+				for(j=0;j<4;j++) {
+					HorzCopy(x-j,y-j,w+(j*2),h+(j*2));
 					}
-				if(x>0) {
-					for(j=0;j<4;j++) {
-						VertCopy(x-j,y-j,w+(j*2),h+(j*2),479);
-						}
-					}
-				x-=4; w+=8;
-				y-=4; h+=8;
-
-				if(x<0) break;
 				}
-			v+=4096;
-			BACKMapRefresh();
+			if(x>0) {
+				for(j=0;j<4;j++) {
+					VertCopy(x-j,y-j,w+(j*2),h+(j*2),479);
+					}
+				}
+			x-=4; w+=8;
+			y-=4; h+=8;
+
+			if(x<0) break;
 			}
-	}
+		v+=4096;
+		BACKMapRefresh();
+		}
 	BACKMapRefresh();
 	MAPRefresh();
 

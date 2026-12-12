@@ -868,7 +868,7 @@ WORD PlayModeScreen(WORD mode)
 {
     WORD cursor, delay, exit;
     UWORD dir;
-    BOOL moved;
+    BOOL fire, moved;
 
     SPRITEResetAll();
     if (mode == LEVELPLAY) {
@@ -903,8 +903,6 @@ WORD PlayModeScreen(WORD mode)
     delay = 0;
     exit = 0;
     while (exit == 0) {
-        BOOL fire;
-
         PlayerResponse(&dir, &fire);
         if (KEY[K_ENTER]) fire = TRUE;
         if (KEY[K_ESC] == TRUE) exit = 9;
@@ -925,9 +923,9 @@ WORD PlayModeScreen(WORD mode)
                 PalGroup[cursor].Pulse = FALSE;
                 PalGroup[cursor].Flash = 0x7f;
                 cursor++;
-                delay = 8;
-                PalGroup[cursor].Pulse = TRUE;
                 PalPhase = 0xff;
+                PalGroup[cursor].Pulse = TRUE;
+                delay = 8;
                 moved = TRUE;
             }
             if (moved) {
