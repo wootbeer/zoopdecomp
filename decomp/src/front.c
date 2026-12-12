@@ -94,19 +94,22 @@ void PalGroupLit(DWORD g)
 // colours twice as fast, the last one is always the glow colour
 void PalGroupPulse(DWORD g, UBYTE phase)
 {
-    DWORD i, o;
+    DWORD i, o, dr, dg, db;
     UBYTE r, gr, b;
     UBYTE nr, ng, nb;
 
     o = g*48;
     for (i = 0; i < 15; i++) {
-        r  = ((WORD)(PalGlowP[o]   - PalLitP[o])   * phase) / 128;
-        gr = ((WORD)(PalGlowP[o+1] - PalLitP[o+1]) * phase) / 128;
-        b  = ((WORD)(PalGlowP[o+2] - PalLitP[o+2]) * phase) / 128;
+        dr = (WORD)(PalGlowP[o]   - PalLitP[o])   * phase;
+        dg = (WORD)(PalGlowP[o+1] - PalLitP[o+1]) * phase;
+        db = (WORD)(PalGlowP[o+2] - PalLitP[o+2]) * phase;
+        r  = dr / 128;
+        gr = dg / 128;
+        b  = db / 128;
         if (i < 3) {
-            r += r;
-            gr += gr;
-            b += b;
+            r *= 2;
+            gr *= 2;
+            b *= 2;
         }
         // BUG: unsigned clamp, a glow colour darker than the lit one wraps
         nr = PalLitP[o] + r;
@@ -115,10 +118,10 @@ void PalGroupPulse(DWORD g, UBYTE phase)
         if (ng > PalGlowP[o+1]) ng = PalGlowP[o+1];
         nb = PalLitP[o+2] + b;
         if (nb > PalGlowP[o+2]) nb = PalGlowP[o+2];
+        MenuPal[o] = nr;
+        MenuPal[o+1] = ng;
+        MenuPal[o+2] = nb;
         o += 3;
-        MenuPal[o-3] = nr;
-        MenuPal[o-2] = ng;
-        MenuPal[o-1] = nb;
     }
     MenuPal[o]   = PalGlowP[o];
     MenuPal[o+1] = PalGlowP[o+1];
@@ -129,10 +132,10 @@ void PalGroupPulse(DWORD g, UBYTE phase)
 // passed by PalGroupCycle but not used)
 void PalGroupFlash(DWORD g, UBYTE phase)
 {
-    DWORD i, o;
+    DWORD i, o, dr, dg, db;
     UBYTE level;
-    UBYTE r, gr, b;
     UBYTE nr, ng, nb;
+    UBYTE r, gr, b;
 
     o = g*48;
     if (PalGroup[g].Lit) {
@@ -142,34 +145,37 @@ void PalGroupFlash(DWORD g, UBYTE phase)
         level = PalGroup[g].Flash;
         if (level != 0) {
             for (i = 0; i < 16; i++) {
-                r  = ((WORD)(PalLitP[o]   - PalNormalP[o])   * level) / 128;
-                gr = ((WORD)(PalLitP[o+1] - PalNormalP[o+1]) * level) / 128;
-                b  = ((WORD)(PalLitP[o+2] - PalNormalP[o+2]) * level) / 128;
+                dr = (WORD)(PalLitP[o]   - PalNormalP[o])   * level;
+                dg = (WORD)(PalLitP[o+1] - PalNormalP[o+1]) * level;
+                db = (WORD)(PalLitP[o+2] - PalNormalP[o+2]) * level;
+                r  = dr / 128;
+                gr = dg / 128;
+                b  = db / 128;
                 // BUG: r/gr/b are unsigned, so the else branches only see 0;
                 // darkening works through byte wraparound
-                if (r > 0) {
-                    nr = PalNormalP[o] + r;
-                    if (nr > PalLitP[o]) nr = PalLitP[o];
-                }
-                else {
+                if (r <= 0) {
                     nr = PalNormalP[o] + r;
                     if (nr < PalNormalP[o]) nr = PalNormalP[o];
                 }
-                if (gr > 0) {
-                    ng = PalNormalP[o+1] + gr;
-                    if (ng > PalLitP[o+1]) ng = PalLitP[o+1];
-                }
                 else {
+                    nr = PalNormalP[o] + r;
+                    if (nr > PalLitP[o]) nr = PalLitP[o];
+                }
+                if (gr <= 0) {
                     ng = PalNormalP[o+1] + gr;
                     if (ng < PalNormalP[o+1]) ng = PalNormalP[o+1];
                 }
-                if (b > 0) {
+                else {
+                    ng = PalNormalP[o+1] + gr;
+                    if (ng > PalLitP[o+1]) ng = PalLitP[o+1];
+                }
+                if (b <= 0) {
                     nb = PalNormalP[o+2] + b;
-                    if (nb > PalLitP[o+2]) nb = PalLitP[o+2];
+                    if (nb < PalNormalP[o+2]) nb = PalNormalP[o+2];
                 }
                 else {
                     nb = PalNormalP[o+2] + b;
-                    if (nb < PalNormalP[o+2]) nb = PalNormalP[o+2];
+                    if (nb > PalLitP[o+2]) nb = PalLitP[o+2];
                 }
                 MenuPal[o+1] = ng;
                 MenuPal[o+2] = nb;
@@ -398,7 +404,7 @@ void LogoMove(void)
 
     for (i = 0; i < 4; i++) {
         LogoX[i] += LogoSpeedX[i] * (LogoDirX[i]>>16);
-        LogoSpeedX[i] = LogoSpeedX[i] - 0x4800;
+        LogoSpeedX[i] -= 0x4800;
         if (LogoSpeedX[i] < 0x4000) LogoSpeedX[i] = 0x4000;
         if (LogoDirX[i] < 0) {
             if ((LogoX[i]>>16) < LogoTargetX[i]) LogoX[i] = LogoTargetX[i] << 16;
@@ -407,7 +413,7 @@ void LogoMove(void)
             if ((LogoX[i]>>16) > LogoTargetX[i]) LogoX[i] = LogoTargetX[i] << 16;
         }
         LogoY[i] += LogoSpeedY[i] * (LogoDirY[i]>>16);
-        LogoSpeedY[i] = LogoSpeedY[i] - 0x6800;
+        LogoSpeedY[i] -= 0x6800;
         if (LogoSpeedY[i] < 0x4000) LogoSpeedY[i] = 0x4000;
         if (LogoDirY[i] < 0) {
             if ((LogoY[i]>>16) < LogoTargetY[i]) LogoY[i] = LogoTargetY[i] << 16;
@@ -429,36 +435,42 @@ void ZoopLogo(void)
     Copy2Svga(buf1);
     MorphPal(0, 255, 2, BackPcx.palette);
 
-    // Z from the left
+    // start positions: Z from the left, first O from the top, second O
+    // from the bottom, P from the right
     LogoX[0] = -191*0x10000;
     LogoY[0] = 187*0x10000;
+    LogoX[1] = 256*0x10000;
+    LogoY[1] = 0;
+    LogoX[2] = 329*0x10000;
+    LogoY[2] = 430*0x10000;
+    LogoX[3] = 754*0x10000;
+    LogoY[3] = 214*0x10000;
+
+    // Z
     LogoTargetX[0] = 166;
     LogoTargetY[0] = 187;
     LogoDirX[0] = 0x10000;
     LogoDirY[0] = 0;
     LogoSpeedX[0] = 14*0x10000;
     LogoSpeedY[0] = 0;
-    // first O from the top
-    LogoX[1] = 256*0x10000;
-    LogoY[1] = 0;
+
+    // first O
     LogoTargetX[1] = 256;
     LogoTargetY[1] = 218;
     LogoDirX[1] = 0;
     LogoDirY[1] = 0x10000;
     LogoSpeedX[1] = 0;
     LogoSpeedY[1] = 13*0x10000;
-    // second O from the bottom
-    LogoX[2] = 329*0x10000;
-    LogoY[2] = 430*0x10000;
+
+    // second O
     LogoTargetX[2] = 329;
     LogoTargetY[2] = 210;
     LogoDirX[2] = 0;
     LogoDirY[2] = -0x10000;
     LogoSpeedX[2] = 0;
     LogoSpeedY[2] = 13*0x10000;
-    // P from the right
-    LogoX[3] = 754*0x10000;
-    LogoY[3] = 214*0x10000;
+
+    // P
     LogoTargetX[3] = 397;
     LogoTargetY[3] = 214;
     LogoDirX[3] = -0x10000;
@@ -479,10 +491,10 @@ void ZoopLogo(void)
     GSprite[40].active = TRUE;
     GSprite[40].id = 0x31;
     GSprite[40].x = 460;
-    GSprite[40].walk = FALSE;
-    GSprite[40].fly = FALSE;
     GSprite[40].y = 204;
     GSprite[40].forcedupdate = TRUE;
+    GSprite[40].walk = FALSE;
+    GSprite[40].fly = FALSE;
     SPRITENewAnim(40, 0, 0);
 
     for (i = 0; i < 150; i++) {
@@ -774,8 +786,8 @@ void AudioScreen(void)
                 }
                 if (cursor == 1 && SoundFx == FALSE) {
                     PalGroup[3].Flash = 0;
-                    PalGroupNormal(3);
                     PalGroup[3].Pulse = FALSE;
+                    PalGroupNormal(3);
                     PalGroup[2].Pulse = TRUE;
                     SoundFx = TRUE;
                 }
@@ -1088,8 +1100,8 @@ void ReadConfig(void)
         Key_Up = 0x1e;
         Key_Left = 0x33;
         Key_Right = 0x34;
-        Key_Pause = 0x19;
         Key_Fire = 0x1d;
+        Key_Pause = 0x19;
         SoundFx = TRUE;
         SoundMusic = TRUE;
         return;
@@ -1294,7 +1306,8 @@ void Options(void)
     UWORD r;
 
     ReadConfig();
-    while ((r = OptionsScreen()) != 5 && r != 9) {
+    r = OptionsScreen();
+    while (r != 5 && r != 9) {
         switch (r) {
         case 1:
             AudioScreen();
@@ -1304,6 +1317,7 @@ void Options(void)
             AuxInput = CONTROL_KEYBOARD;
             break;
         }
+        r = OptionsScreen();
     }
     WriteConfig();
 }
@@ -1346,8 +1360,8 @@ UWORD MainMenu(void)
     PalGroupLit(sel+1);
     MorphPal(0, 0xff, 4, MenuPal);
     NET_Logged_In = FALSE;
-    choice = 0;
     wait = 0;
+    choice = 0;
     while (choice == 0) {
         PlayerResponse(&dir, &fire);
         if (KEY[K_ENTER]) fire = TRUE;
@@ -1434,8 +1448,8 @@ UWORD MainMenu(void)
                 PalGroup[sel+1].Flash = 0x7f;
                 if (sel == 4) sel--;        // network play is not offered
                 sel--;
-                PalGroup[sel+1].Pulse = TRUE;
                 PalPhase = 0xff;
+                PalGroup[sel+1].Pulse = TRUE;
                 wait = 8;
             }
             if (dir == PLAYERDOWN && sel < 5) {
@@ -1445,8 +1459,8 @@ UWORD MainMenu(void)
                 if (sel == 2) sel++;
                 sel++;
                 PalPhase = 0xff;
-                wait = 8;
                 PalGroup[sel+1].Pulse = TRUE;
+                wait = 8;
             }
         } else {
             wait--;
@@ -1647,8 +1661,7 @@ void FONTPrint(DWORD x, DWORD y, BYTE *s)
 // 0x21d04 Same, but spaces are skipped, leaving what is under them
 void FONTPrintNoSpace(DWORD x, DWORD y, BYTE *s)
 {
-    UWORD fs;
-    UWORD i;
+    UWORD i, fs;
 
     while (*s != 0) {
         if (*s != ' ') {
@@ -1752,14 +1765,14 @@ void EnterName(BYTE *name, UWORD x, UWORD y, UWORD len)
     WORD  c;
 
     FONTPrint(x, y, name);
-    blink = 0;
     key[0] = 0;
     key[1] = 0;
-    wait = 0;
     pos = 0;
+    last = len - 1;
     PlayerResponse(&dir, &fire);
     if (KEY[K_ENTER]) fire = TRUE;
-    last = len - 1;
+    blink = 0;
+    wait = 0;
     while (KEY[K_ENTER] != 1 && fire != TRUE) {
         PlayerResponse(&dir, &fire);
         if (KEY[K_ENTER]) fire = TRUE;
@@ -1797,16 +1810,20 @@ void EnterName(BYTE *name, UWORD x, UWORD y, UWORD len)
         if (dir == PLAYERDOWN && wait == 0) {
             SoundPlayQuiet(36);
             wait = 12;
+            blink = 0;
             if (name[pos] == '&') name[pos] = '0';
             c = FontCharIndex(name[pos]);
-            name[pos] = (c > 0) ? FontChars[c-1] : FontChars[47];
+            if (c > 0) name[pos] = FontChars[c-1];
+            else name[pos] = FontChars[47];
         }
         if (dir == PLAYERUP && wait == 0) {
             SoundPlayQuiet(36);
             wait = 12;
+            blink = 0;
             if (name[pos] == '&') name[pos] = ' ';
             c = FontCharIndex(name[pos]);
-            name[pos] = (c < 47) ? FontChars[c+1] : FontChars[0];
+            if (c < 47) name[pos] = FontChars[c+1];
+            else name[pos] = FontChars[0];
         }
         if (wait > 0) wait--;
 

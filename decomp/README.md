@@ -76,13 +76,13 @@ Byte-identical functions with WATCOM 10.0a (`tools/build.sh src/FILE.c`):
 | Module      | Matching |
 |-------------|----------|
 | zoop.c      | 129 / 133 |
-| front.c     | 41 / 53  |
+| front.c     | 46 / 53  |
 | gfxsound.c  | 22 / 24  |
-| **total**   | **192 / 210** |
+| **total**   | **197 / 210** |
 
 What is left:
 - register choice in PANELUpdate, CreateEnemy and GControlPlayer (MonitorWalking only jumps into CreateEnemy's epilogue)
-- PCXImageLoad (stack slots) and GFXLoad in gfxsound.c, and 12 functions in front.c
+- PCXImageLoad (stack slots) and GFXLoad in gfxsound.c, and in front.c LogoPlace (LogoMove only jumps into its epilogue), PalGroupFlash, AudioScreen, FONTPrint, FONTPrintNoSpace and EnterName
 
 Notes from the matching so far:
 - With `-oxat`, 10.0a expands no ordinary function inline. Where the exe has a function's body inside another (ScoreTrack, KillsTrack and LevelsTrack in PANELUpdate,
