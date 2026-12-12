@@ -1,7 +1,7 @@
 Decomp
 ======
 
-The aim is source in `src/` that compiles with Watcom C/C++ 10.0 to the same bytes as the game code in the original GLOAD.EXE.  
+The aim is source in `src/` that compiles with Watcom C/C++ 10.0a to the same bytes as the game code in the original GLOAD.EXE.  
 The libraries linked into it (Miles AIL 3.03, UniVBE's UVBELib, the Watcom C run-time) are not decompiled. The port replaces them.
 
 `src/` here is kept as the decompilation of the original: changes to it are for matching only. The port builds its own copy, `../src/game`,
@@ -14,19 +14,22 @@ Setup
 None of these are included, you need your own copies.
 - `GLOAD.EXE` from the game, in this folder (or set `ZOOP_EXE`)
 - `ZOOP.OLD` from the game CD, in this folder, for reference
-- Watcom C/C++ 10.0, unpacked from its CD with `tools/w10setup` (below), and `WATCOM10` set to it, for byte matching
-- DOSBox, which runs the 10.0 compiler
-- Open Watcom 2.0 (or set `WATCOM`), only to get close without 10.0
+- Watcom C/C++ 10.0a (below), with `WATCOM10` set to it, for byte matching
+- DOSBox, which runs the 10.0a compiler
+- Open Watcom 2.0 (or set `WATCOM`), only to get close without 10.0a
 - Python 3 with capstone and unicorn (`pip install capstone unicorn`)
 
-### Watcom C/C++ 10.0
-The compiler is not included. With the 10.0 CD (or its ISO extracted):
+### Watcom C/C++ 10.0a
+The compiler is not included. The 10.0a CD has an installed copy in its `WATCOM` folder, which is all that is needed:
 
-    python3 tools/w10setup/install.py /path/to/cd /path/to/watcom10
-    export WATCOM10=/path/to/watcom10
+    cp -r /path/to/cd/WATCOM /path/to/watcom10a
+    export WATCOM10=/path/to/watcom10a
     tools/build.sh src/zoop.c
 
-`install.py` unpacks bin, binb, h and lib386 from the CD's install packs without running the installer.
+`tools/build.sh` runs `binb\wpp386.exe` under DOSBox with 63 MB of memory (with DOSBox's default 16 MB, DOS/4GW swaps and zoop.c takes minutes).
+
+The earlier "10.0 Limited Availability" CD has a beta code generator and matches fewer functions.
+For that CD, `python3 tools/w10setup/install.py /path/to/cd /path/to/watcom10` unpacks bin, binb, h and lib386 from the CD's install packs without running the installer.
 The packs are LZSS with Huffman coding (the same format as Open Watcom's `wpack`, which `wunpack.c` follows), but the 1994 tables were built with the CLIB `qsort` of the time,
 which orders equal keys differently from Open Watcom's, so `sortemu.py` runs the one in the CD's `NTSETUP.EXE` under unicorn to get the same code order.
 `wqsort.c` is Open Watcom's (Sybase Open Watcom Public License, see its header).
@@ -43,8 +46,10 @@ Tools
 
 Compiler
 --------
-The run-time banner in the exe says WATCOM C/C++32 1988-1994, so 10.0.  
-The game was compiled as C++, with `wpp386 -5r -s -oxate -zp4`.
+The game was built with WATCOM C/C++ **10.0a** (the CD's compiler is "10.0 level a"; the September 1994 A-level patches are already applied).
+The library code linked into GLOAD.EXE is the 10.0a run-time library, A-level modules (grownear, timeutil, sigsy, cstrt386) included,
+and 10.0a compiles the game's functions with the instruction scheduling the exe has, which the earlier "10.0 Limited Availability" CD (code generator 10.0beta1) did not.  
+The game was compiled as C++, with `wpp386 -5r -s -oxat -zp4`. `-oxate` and `-oe=N` change which calls are expanded inline and match fewer functions; with `-oe` above 20, 10.0a hangs on zoop.c.
 The giveaway is byte tests: `if (SoundInstalled == FALSE)` is `cmp byte ptr [x], 0` from wcc386 but `xor eax, eax / mov al, [x] / test eax, eax` from wpp386, which is what the exe has.
 `-5r` (Pentium scheduling) shows in read-modify-writes done through a register.
 `-oe` (inline user functions) shows in a quirk of 10.0: a call that comes before the callee's definition in the file is expanded inline,
@@ -70,17 +75,16 @@ Byte-identical functions with WATCOM 10.0 (`tools/build.sh src/FILE.c`):
 
 | Module      | Matching |
 |-------------|----------|
-| zoop.c      | 92 / 130 |
-| front.c     | 31 / 53  |
+| zoop.c      | 100 / 130 |
+| front.c     | 40 / 53  |
 | gfxsound.c  | 20 / 24  |
-| **total**   | **143 / 207** |
+| **total**   | **160 / 207** |
 
 What is left:
-- instruction scheduling: `xor ah, ah` before or after `and al, N`, a constant loaded just before or just after a call, the order of two stores.
-  About 40 of the 64 remaining functions differ only in this way, and no source change moves it, so it most likely comes from a different patch level of the compiler
-- stack slot or register choice in the bigger functions (EnterName, GControlPlayer, GPlayerCollision, PANELUpdate, CreateEnemy, DoBlowUpBonus, GFXLoad)
+- functions whose source was tuned against the 10.0 beta compiler before 10.0a was found (GMorphPal, VertCopy, JoystickResponse, RectGrowFullScreen, ...): they need retuning
+- stack slot or register choice in the bigger functions
 - `main`: its body matches, but the exe also has out-of-line copies of RandLine, RandQuad and HZClock after it (80 bytes), which wpp emits only when they are non-static `inline` functions
-- `imul` for `i * 65536` where the original has `shl` (Copy2Svga); 10.0a or another patch level may differ here
+- Watcom merges identical function tails across functions, so a few functions differ only in a jump into a neighbour's tail
 
 Notes from the matching so far:
 - Locals are given stack slots when their enclosing `{ }` block opens, in reverse order of first use, and then sorted by size with an unstable sort.
@@ -90,4 +94,3 @@ Notes from the matching so far:
 - Stack slots and register choice come out of unstable sorts in the code generator (as in Open Watcom's), so they shift only when the set of temporaries changes.
 - Watcom merges identical function tails across functions, so a change in one function can move another's `ret` jumps.
 
-The CD is "10.0 Limited Availability"; some of these may come from a slightly different release.
