@@ -35,8 +35,16 @@ if(ZOOP_STATIC_SDL2 OR (NOT SDL2_FOUND AND ZOOP_FETCH_SDL2))
 	FetchContent_MakeAvailable(SDL2)
 endif()
 
-# The decompiled game, built as it is
-file(GLOB GAME_SOURCES CONFIGURE_DEPENDS decomp/src/*.c)
+# The game. src/game is the port's copy of the decompiled game, free to change
+# for modern features; decomp/src is the decompilation as it is, which matches
+# the original program and is kept for reference. ZOOP_ORIGINAL builds that.
+option(ZOOP_ORIGINAL "Build the untouched decompilation (decomp/src) instead of src/game" OFF)
+if(ZOOP_ORIGINAL)
+	set(GAME_DIR decomp/src)
+else()
+	set(GAME_DIR src/game)
+endif()
+file(GLOB GAME_SOURCES CONFIGURE_DEPENDS ${GAME_DIR}/*.c)
 
 # The platform: SDL2, the AIL replacement, OPL3 emulation, DOS compatibility
 set(SYS_SOURCES
@@ -53,7 +61,7 @@ if(ANDROID)
 else()
 	add_executable(zoop WIN32 ${GAME_SOURCES} ${PORT_SOURCES} ${SYS_SOURCES})
 endif()
-target_include_directories(zoop PRIVATE src/port src/sys decomp/src)
+target_include_directories(zoop PRIVATE src/port src/sys ${GAME_DIR})
 target_compile_definitions(zoop PRIVATE ZOOP_PORT)
 
 if(MSVC)

@@ -220,12 +220,18 @@ void plat_sleep_ms(int ms)
 	SDL_Delay(ms);
 }
 
+/* Paused (Android: the touch controls' settings are open): the game, its
+   timer and the sound stop where they are. pause_us: the time spent paused,
+   kept out of the timer's clock so it doesn't catch up afterwards. */
+static volatile int paused;
+static volatile uint64_t pause_us;
+
 /* The game's timer interrupt: AIL timers (the game's 60 Hz tick) run here */
 static int SDLCALL timer_main(void *arg)
 {
 	(void)arg;
 	while (timer_run) {
-		AIL_port_service_timers(plat_ticks_us());
+		if (!paused) AIL_port_service_timers(plat_ticks_us() - pause_us);
 		SDL_Delay(1);
 	}
 	return 0;
@@ -402,7 +408,7 @@ static int touch_bind[T_COUNT][2] = {
 	{ 0x1c, 0x1d }, { 0x01, 0 }, { 0x19, 0 }
 };
 static int touch_on;
-static int touch_held[T_COUNT], pad_held[T_COUNT];
+static int touch_held[T_COUNT], pad_held[T_COUNT], java_held[T_COUNT];
 static struct { SDL_FingerID id; float x, y; int used; } fingers[10];
 
 typedef struct { float x, y, r; } Spot;
@@ -419,9 +425,9 @@ void plat_touch_bind(int up, int down, int left, int right, int fire, int pause)
    its keys unless the other one still holds them */
 static void virt_set(int *held, int k, int on)
 {
-	int was = touch_held[k] || pad_held[k];
+	int was = touch_held[k] || pad_held[k] || java_held[k];
 	held[k] = on;
-	if ((touch_held[k] || pad_held[k]) == was) return;
+	if ((touch_held[k] || pad_held[k] || java_held[k]) == was) return;
 	if (touch_bind[k][0]) key_set(touch_bind[k][0], !was);
 	if (touch_bind[k][1] && touch_bind[k][1] != touch_bind[k][0]) key_set(touch_bind[k][1], !was);
 }
@@ -612,9 +618,14 @@ static void test_pad(void)
 	}
 }
 
+static void java_update(void);
+static void pause_wait(void);
+
 void plat_pump(void)
 {
 	SDL_Event e;
+	pause_wait();
+	java_update();
 	test_keys();
 	test_pad();
 	while (SDL_PollEvent(&e)) {
@@ -633,6 +644,7 @@ void plat_pump(void)
 		case SDL_KEYUP:
 			key_event(dos_scancode(e.key.keysym.scancode), 0);
 			break;
+#ifndef __ANDROID__     /* (Android: TouchControls.java, over the game) */
 		case SDL_FINGERDOWN:
 		case SDL_FINGERMOTION:
 			touch_finger(&e.tfinger, 1);
@@ -640,6 +652,7 @@ void plat_pump(void)
 		case SDL_FINGERUP:
 			touch_finger(&e.tfinger, 0);
 			break;
+#endif
 		case SDL_CONTROLLERDEVICEADDED:
 			if (!pad) pad = SDL_GameControllerOpen(e.cdevice.which);
 			break;
@@ -653,6 +666,53 @@ void plat_pump(void)
 	}
 	pad_update();
 	if (text_on) tap_update();
+}
+
+/* ------------------------------------------------------------------ */
+/* Android: the touch controls (TouchControls.java) send which of their
+   buttons are held, as a bit per T_ button, and pause the game while their
+   settings or layout editor are open. */
+
+static SDL_atomic_t java_mask, java_pause;
+
+#ifdef __ANDROID__
+#include <jni.h>
+
+JNIEXPORT void JNICALL Java_io_github_wootbeer_zoop_TouchControls_nativeButtons(JNIEnv *env, jclass cls, jint mask)
+{
+	(void)env; (void)cls;
+	SDL_AtomicSet(&java_mask, mask);
+}
+
+JNIEXPORT void JNICALL Java_io_github_wootbeer_zoop_TouchControls_nativePause(JNIEnv *env, jclass cls, jboolean on)
+{
+	(void)env; (void)cls;
+	SDL_AtomicSet(&java_pause, on ? 1 : 0);
+}
+#endif
+
+static void java_update(void)
+{
+	int mask = SDL_AtomicGet(&java_mask), k;
+	for (k = 0; k < T_COUNT; k++) virt_set(java_held, k, (mask >> k) & 1);
+}
+
+static void pause_wait(void)
+{
+	uint64_t start;
+	SDL_Event e;
+	if (!SDL_AtomicGet(&java_pause)) return;
+	start = plat_ticks_us();
+	paused = 1;
+	if (audio) SDL_PauseAudioDevice(audio, 1);
+	while (SDL_AtomicGet(&java_pause) && !quit) {
+		while (SDL_PollEvent(&e))
+			if (e.type == SDL_QUIT) quit = 1;
+		SDL_Delay(16);
+	}
+	pause_us += plat_ticks_us() - start;
+	paused = 0;
+	if (audio) SDL_PauseAudioDevice(audio, 0);
 }
 
 void plat_mouse(int *x, int *y, int *buttons)
@@ -770,7 +830,6 @@ int plat_init(int argc, char **argv)
 	if (getenv("SteamDeck")) fullscreen = 1;
 #ifdef __ANDROID__
 	fullscreen = 1;
-	touch_on = 1;
 	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");     /* Back is Esc */
 #endif
 	if (getenv("ZOOP_TOUCH")) touch_on = 1;

@@ -2,7 +2,14 @@ Zoop Decomp
 ===========
 
 A decompile of Zoop (1995, DOS, Hookstone / Viacom New Media) into readable C, and a port of it to modern systems.  
-The goal is the same as the Operation Carnage decomp: source that builds back to the original GLOAD.EXE, and a PC and Android port that runs that same code.
+The goal is the same as the Operation Carnage decomp: source that builds back to the original GLOAD.EXE, and a PC and Android port of it.
+
+Source layout:
+- `decomp/src`: the decompilation as it is, kept for reference: it matches the original program and is what the byte matching works on
+- `src/game`: the port's copy of it, which can change for modern features (it started identical; the on-screen keyboard for names is the first change)
+- `src/port`, `src/sys`: DOS compatibility, SDL2, the Miles AIL replacement, OPL3
+
+`cmake -DZOOP_ORIGINAL=ON` builds the port from `decomp/src` instead, to play the untouched code.
 
 This is an unofficial fan project. No game data is included.  
 You will need the game files from a licensed copy in order to play it.
@@ -45,8 +52,12 @@ Game controllers (and handhelds such as the Steam Deck or Android ones like the 
 D-pad or left stick moves, A / B / X / Y fire (and skip the screens between levels), Start pauses, Back/Select is Esc (leaves a game; on the title screen it quits).
 The controller presses the game's keys, so keep "Keyboard" as the control method in Options. Choosing "Joystick" there also works.
 
-Touch: a d-pad and Fire button appear in the black bars beside the picture (or in its corners on 4:3 screens), with Esc and Pause above them.
-They press the keys set up in the game's options, so they work in the menus and in play. On a PC they appear once the screen is touched (`ZOOP_TOUCH=1` shows them from the start).
+Touch on Android (after Descent GX's): a d-pad and Fire beside the picture, with Esc, Pause and a ⚙ settings button in the corners.
+The d-pad takes the arrow nearest your thumb, one direction at a time as the game moves, and your thumb can slide over to another without lifting.
+⚙ pauses the game and opens the settings: Edit layout (drag a control to move it; Bigger, Smaller, Change, Remove, Add, Reset),
+Show (Automatic: shown once you touch the screen, hidden when a gamepad is used; Always; Off, the ⚙ button alone), Size, Opacity, Vibrate.
+A d-pad can be changed to a stick (where your thumb lands is its middle). The controls press the keys set up in the game's options, so they work in the menus and in play.
+On a PC touch screen, simpler controls appear in the black bars once the screen is touched (`ZOOP_TOUCH=1` shows them from the start).
 
 ### Android
 Needs the Android SDK with NDK 26.3.11579264 and CMake 3.22.1 (Android Studio installs them), and Java 17 or later:

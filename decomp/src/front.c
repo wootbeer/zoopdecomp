@@ -1753,7 +1753,6 @@ void EnterName(BYTE *name, UWORD x, UWORD y, UWORD len)
     WORD  c;
 
     FONTPrint(x, y, name);
-    PORT_TEXTINPUT(1);
     blink = 0;
     key[0] = 0;
     key[1] = 0;
@@ -1834,7 +1833,6 @@ void EnterName(BYTE *name, UWORD x, UWORD y, UWORD len)
             }
         }
     }
-    PORT_TEXTINPUT(0);
     name[len] = 0;
 }
 

@@ -4,6 +4,9 @@ Decomp
 The aim is source in `src/` that compiles with Watcom C/C++ 10.0 to the same bytes as the game code in the original GLOAD.EXE.  
 The libraries linked into it (Miles AIL 3.03, UniVBE's UVBELib, the Watcom C run-time) are not decompiled. The port replaces them.
 
+`src/` here is kept as the decompilation of the original: changes to it are for matching only. The port builds its own copy, `../src/game`,
+which can change for modern features; a fix to the decompilation (a better match, a name) can be copied over to it.
+
 Names come from ZOOP.OLD, an older copy of the main module's source left on the CD, where a function is in it. Others are descriptive.
 
 Setup
