@@ -521,6 +521,14 @@ final class TouchControls extends View {
 	// --- Settings (the ⚙ button: the game paused meanwhile) -----------------------------------------
 
 	private Dialog settings;
+
+	/** A dialog closed: the system bars (and their space) hidden again */
+	private final DialogInterface.OnDismissListener fullScreenAgain = new DialogInterface.OnDismissListener() {
+		@Override
+		public void onDismiss(DialogInterface d) {
+			Immersive.apply(activity);
+		}
+	};
 	private boolean reopenSettings;	// (Reset: shown again with the new values, the game still paused)
 
 	void showSettings() {
@@ -633,6 +641,7 @@ final class TouchControls extends View {
 			@Override
 			public void onDismiss(DialogInterface di) {
 				settings = null;
+				Immersive.apply(activity);
 				if (reopenSettings) {
 					reopenSettings = false;
 					showSettings();
@@ -722,6 +731,7 @@ final class TouchControls extends View {
 					}
 				})
 				.setNegativeButton("Cancel", null)
+				.setOnDismissListener(fullScreenAgain)
 				.show();
 	}
 
@@ -779,7 +789,7 @@ final class TouchControls extends View {
 			if (menus < 2) {
 				new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
 						.setMessage("Keep one ⚙ button: it is the way back to these settings.")
-						.setPositiveButton("OK", null).show();
+						.setPositiveButton("OK", null).setOnDismissListener(fullScreenAgain).show();
 				return;
 			}
 		}
@@ -807,7 +817,8 @@ final class TouchControls extends View {
 							invalidate();
 						}
 					})
-					.show();
+					.setOnDismissListener(fullScreenAgain)
+				.show();
 			return;
 		}
 		final String[] titles = new String[BUTTON_ACTIONS.length];
@@ -824,6 +835,7 @@ final class TouchControls extends View {
 						if (onEditChanged != null) onEditChanged.run();
 					}
 				})
+				.setOnDismissListener(fullScreenAgain)
 				.show();
 	}
 
@@ -853,6 +865,7 @@ final class TouchControls extends View {
 						}
 					}
 				})
+				.setOnDismissListener(fullScreenAgain)
 				.show();
 	}
 
@@ -870,6 +883,7 @@ final class TouchControls extends View {
 					}
 				})
 				.setNegativeButton("Cancel", null)
+				.setOnDismissListener(fullScreenAgain)
 				.show();
 	}
 

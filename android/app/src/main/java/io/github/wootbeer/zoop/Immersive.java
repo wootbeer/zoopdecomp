@@ -56,6 +56,9 @@ final class Immersive {
 				| View.SYSTEM_UI_FLAG_FULLSCREEN
 				| View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 		if (Build.VERSION.SDK_INT >= 30) {
+			// The game laid out under the bars, always: else, once a dialog or the keyboard has been
+			// up, the bars' space can come back as a black band even with the bars hidden
+			a.getWindow().setDecorFitsSystemWindows(false);
 			WindowInsetsController c = decor.getWindowInsetsController();
 			if (c != null) {
 				c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
