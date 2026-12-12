@@ -19,8 +19,8 @@ The whole game is decompiled to C and the PC port plays it. See [decomp/README.m
 - [x] Front end: title, menus, options, keys, high scores, network lobby (`front.c`, 53 functions)
 - [ ] Byte exact build with WATCOM C/C++ 10.0: 128 of 207 functions identical so far (see [decomp/README.md](decomp/README.md#progress))
 - [x] PC port with SDL2: Linux builds and plays, with OPL3 music and the sampled sound effects
-- [x] Windows build (cross compiled with MinGW; not yet run on Windows)
-- [ ] Windows and Steam Deck tested on the real thing
+- [x] Windows: tested (sound, music, full screen, controller)
+- [ ] Steam Deck tested on the real thing
 - Network play (IPX) is not part of the port; the menu item is hidden in the shipped game too
 - [x] Touch controls (Android, and touch screens on PC and Steam Deck)
 - [x] Android build: `android/` makes an APK (arm64, armv7, x86_64)
