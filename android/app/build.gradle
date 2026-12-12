@@ -5,6 +5,16 @@ plugins {
     id 'com.android.application'
 }
 
+// Release signing: the keystore's location and passwords go in keystore.properties, next to
+// settings.gradle (see keystore.properties.example). It is git-ignored. Without it the release
+// APK is built unsigned.
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+def hasReleaseSigning = keystorePropertiesFile.exists()
+if (hasReleaseSigning) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 def sdlVersion = '2.32.10'
 def sdlDir = layout.buildDirectory.dir("SDL2-${sdlVersion}").get().asFile
 
@@ -45,10 +55,23 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            // sign with your own key, or use: ./gradlew assembleDebug
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
@@ -72,3 +95,11 @@ android {
 }
 
 preBuild.dependsOn fetchSDL
+
+if (!hasReleaseSigning) {
+    tasks.matching { it.name == 'assembleRelease' }.configureEach {
+        doLast {
+            logger.warn('No keystore.properties: the release APK is unsigned. See keystore.properties.example.')
+        }
+    }
+}

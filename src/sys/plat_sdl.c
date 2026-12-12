@@ -38,9 +38,6 @@ static int quit;
 static char game_dir[1024];
 static uint64_t last_present;
 
-static uint8_t keyq[64];
-static int keyq_head, keyq_tail;
-
 /* ------------------------------------------------------------------ */
 /* Game folder and files                                               */
 
@@ -89,18 +86,12 @@ static int game_path(const char *name, char *out, size_t outsz)
 	snprintf(dir, sizeof dir, "%s", game_dir);
 	for (;;) {
 		size_t n = strcspn(p, "\\/");
-		if (n >= sizeof part) n = sizeof part - 1;
-		memcpy(part, p, n);
-		part[n] = 0;
-		if (p[n] == 0) {
-			if (find_ci(dir, part, out, outsz)) return 1;
-			snprintf(out, outsz, "%s/%s", dir, part);
-			return 0;
-		}
+		snprintf(part, sizeof part, "%.*s", (int)n, p);
 		if (!find_ci(dir, part, out, outsz)) {
 			snprintf(out, outsz, "%s/%s", dir, part);
 			return 0;
 		}
+		if (p[n] == 0) return 1;
 		snprintf(dir, sizeof dir, "%s", out);
 		p += n + 1;
 	}
@@ -133,20 +124,15 @@ FILE *plat_fopen(const char *name, const char *mode)
 	return fopen(path, m);
 }
 
-const char *plat_game_dir(void)
-{
-	return game_dir;
-}
-
 void *plat_load_file(const char *name, long *size)
 {
 	FILE *f = plat_fopen(name, "rb");
-	void *buf;
+	void *buf = NULL;
 	if (!f) return NULL;
 	fseek(f, 0, SEEK_END);
 	*size = ftell(f);
 	fseek(f, 0, SEEK_SET);
-	buf = malloc(*size > 0 ? *size : 1);
+	if (*size >= 0) buf = malloc(*size > 0 ? *size : 1);
 	if (buf && fread(buf, 1, *size, f) != (size_t)*size) { free(buf); buf = NULL; }
 	fclose(f);
 	return buf;
@@ -227,14 +213,21 @@ void plat_sleep_ms(int ms)
    timer and the sound stop where they are. pause_us: the time spent paused,
    kept out of the timer's clock so it doesn't catch up afterwards. */
 static volatile int paused;
-static volatile uint64_t pause_us;
+static uint64_t pause_us;
+static SDL_SpinLock pause_lock;             /* 64-bit pause_us tears on 32-bit ARM */
 
 /* The game's timer interrupt: AIL timers (the game's 60 Hz tick) run here */
 static int SDLCALL timer_main(void *arg)
 {
 	(void)arg;
 	while (timer_run) {
-		if (!paused) AIL_port_service_timers(plat_ticks_us() - pause_us);
+		if (!paused) {
+			uint64_t p;
+			SDL_AtomicLock(&pause_lock);
+			p = pause_us;
+			SDL_AtomicUnlock(&pause_lock);
+			AIL_port_service_timers(plat_ticks_us() - p);
+		}
 		SDL_Delay(1);
 	}
 	return 0;
@@ -303,34 +296,15 @@ static int dos_scancode(SDL_Scancode s)
 	}
 }
 
-int plat_key_get(void)
-{
-	int k;
-	if (keyq_head == keyq_tail) return -1;
-	k = keyq[keyq_tail];
-	keyq_tail = (keyq_tail + 1) % 64;
-	return k;
-}
-
-void plat_key_clear(void)
-{
-	keyq_head = keyq_tail = 0;
-}
-
 static void key_set(int code, int down)
 {
 	plat_keys[code] = (uint8_t)down;
-	if (down && (keyq_head + 1) % 64 != keyq_tail) {
-		keyq[keyq_head] = (uint8_t)code;
-		keyq_head = (keyq_head + 1) % 64;
-	}
 }
 
-/* Typing a name. The game reads the keys held down each frame, and waits
-   for a key to come up before taking the next one, but on-screen keyboards
-   send each key down and up at once, and a word at a time. So while a name
-   is asked for, each key typed is held down for TAP_US, then released for
-   TAP_US, one after the other. */
+/* Typing a name. The game polls held keys and waits for each to come up,
+   but on-screen keyboards send down and up at once, a word at a time. So
+   during name entry each key is queued, held for TAP_US, then released for
+   TAP_US. */
 #define TAP_US 50000
 static int text_on;
 static uint8_t taps[64];
@@ -471,12 +445,9 @@ static void virt_set(int *held, int k, int on)
 	if (touch_bind[k][1] && touch_bind[k][1] != touch_bind[k][0]) key_set(touch_bind[k][1], !was);
 }
 
-/* The gamepad as the keyboard, so it works in the menus and in play with
-   the game's default keyboard controls (handhelds have no keyboard).
-   D-pad / left stick: the direction keys. A, B, X, Y: Fire (and Enter, which
-   skips the screens between levels). Start: Pause. Back/Select: Esc, which
-   leaves a game and, on the title screen, quits; it is kept off the face
-   buttons for that reason. */
+/* The gamepad as the keyboard, for the menus and handhelds. D-pad / left
+   stick: directions. A, B, X, Y: Fire and Enter. Start: Pause. Back: Esc,
+   kept off the face buttons since it quits from the title screen. */
 static void pad_update(void)
 {
 	int want[T_COUNT] = { 0 }, k, ax, ay;
@@ -595,45 +566,52 @@ static void toggle_fullscreen(void)
 	SDL_ShowCursor(f ? SDL_ENABLE : SDL_DISABLE);
 }
 
-/* For testing without a keyboard: ZOOP_TESTKEYS="3000:+1c,3100:-1c,..." presses
-   (+) and releases (-) DOS scan codes (hex) at times in ms after start. */
-static void test_keys(void)
+/* Test hooks, for running without a keyboard or controller:
+   ZOOP_TESTKEYS="3000:+1c,3100:-1c,..." presses (+) and releases (-) DOS
+   scan codes (hex) at times in ms after start. ZOOP_TESTPAD is the same
+   for a virtual game controller's buttons (SDL_GameControllerButton, hex). */
+typedef struct { const char *p; uint64_t start; } TestScript;
+
+/* The next event that is due, if any */
+static int test_next(TestScript *t, int *code, int *down)
 {
-	static const char *p;
-	static int init;
-	static uint64_t start;
-	if (!init) {
-		init = 1;
-		p = getenv("ZOOP_TESTKEYS");
-		start = plat_ticks_us();
-	}
-	while (p && *p) {
-		char *end;
-		unsigned long t = strtoul(p, &end, 10);
-		int down, code;
-		if (*end != ':' || (end[1] != '+' && end[1] != '-')) { p = NULL; break; }
-		if ((plat_ticks_us() - start) / 1000 < t) break;
-		down = end[1] == '+';
-		code = (int)strtol(end + 2, &end, 16);
-		if (code > 0 && code < 128) key_event(code, down);
-		p = *end == ',' ? end + 1 : NULL;
-	}
+	char *end;
+	unsigned long ms;
+	if (!t->p || !*t->p) return 0;
+	ms = strtoul(t->p, &end, 10);
+	if (*end != ':' || (end[1] != '+' && end[1] != '-')) { t->p = NULL; return 0; }
+	if ((plat_ticks_us() - t->start) / 1000 < ms) return 0;
+	*down = end[1] == '+';
+	*code = (int)strtol(end + 2, &end, 16);
+	t->p = *end == ',' ? end + 1 : NULL;
+	return 1;
 }
 
-/* ZOOP_TESTPAD="ms:+b,ms:-b,...": the same for a virtual game controller's
-   buttons (SDL_GameControllerButton numbers, hex) */
+static void test_keys(void)
+{
+	static TestScript t;
+	static int init;
+	int code, down;
+	if (!init) {
+		init = 1;
+		t.p = getenv("ZOOP_TESTKEYS");
+		t.start = plat_ticks_us();
+	}
+	while (test_next(&t, &code, &down))
+		if (code > 0 && code < 128) key_event(code, down);
+}
+
 static void test_pad(void)
 {
-	static const char *p;
+	static TestScript t;
 	static int init;
-	static uint64_t start;
 	static SDL_Joystick *joy;
+	int b, down;
 	if (!init) {
 		SDL_VirtualJoystickDesc d;
 		int idx;
 		init = 1;
-		p = getenv("ZOOP_TESTPAD");
-		if (!p) return;
+		if (!getenv("ZOOP_TESTPAD")) return;
 		SDL_zero(d);
 		d.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
 		d.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
@@ -641,20 +619,12 @@ static void test_pad(void)
 		d.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
 		idx = SDL_JoystickAttachVirtualEx(&d);
 		joy = idx >= 0 ? SDL_JoystickOpen(idx) : NULL;
-		if (!joy) { p = NULL; return; }
-		start = plat_ticks_us();
+		if (!joy) return;
+		t.p = getenv("ZOOP_TESTPAD");
+		t.start = plat_ticks_us();
 	}
-	while (p && *p) {
-		char *end;
-		unsigned long t = strtoul(p, &end, 10);
-		int down, b;
-		if (*end != ':' || (end[1] != '+' && end[1] != '-')) { p = NULL; break; }
-		if ((plat_ticks_us() - start) / 1000 < t) break;
-		down = end[1] == '+';
-		b = (int)strtol(end + 2, &end, 16);
+	while (test_next(&t, &b, &down))
 		SDL_JoystickSetVirtualButton(joy, b, down);
-		p = *end == ',' ? end + 1 : NULL;
-	}
 }
 
 static void java_update(void);
@@ -747,7 +717,9 @@ static void pause_wait(void)
 			if (e.type == SDL_QUIT) quit = 1;
 		SDL_Delay(16);
 	}
+	SDL_AtomicLock(&pause_lock);
 	pause_us += plat_ticks_us() - start;
+	SDL_AtomicUnlock(&pause_lock);
 	paused = 0;
 	if (audio) SDL_PauseAudioDevice(audio, 0);
 }
@@ -882,6 +854,7 @@ int plat_init(int argc, char **argv)
 	if (!renderer) return 0;
 	SDL_RenderSetLogicalSize(renderer, SCREEN_W, SCREEN_H);
 	texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
+	if (!texture) return 0;
 	if (fullscreen) SDL_ShowCursor(SDL_DISABLE);
 
 	SDL_zero(want);

@@ -35,20 +35,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Zoop's touch controls, over the game (after Descent GX's): a d-pad or a stick and buttons, each
- * holding the keys of the game's controls (plat_sdl.c: nativeButtons(), a bit per button: the same
- * keys the gamepad holds), so they work in the menus and in play.
+ * Touch controls over the game: a d-pad or stick and buttons. What they hold goes to the game as a
+ * bit mask (plat_sdl.c nativeButtons, the same bits as the gamepad).
  *
  * <ul>
- *   <li>D-pad: fixed; the direction is the arrow the thumb is nearest. One direction at a time, as
- *       the game moves (a little in favour of the one held, so it doesn't flicker between two).</li>
- *   <li>Stick: where the thumb lands is its middle; the direction is the way it moves from there.</li>
- *   <li>Button: Fire, Esc, Pause, a direction, or the settings (⚙: pauses the game).</li>
+ *   <li>D-pad: fixed; the direction is the arrow nearest the thumb, one at a time.</li>
+ *   <li>Stick: centred where the thumb lands.</li>
+ *   <li>Button: Fire, Esc, Pause, a direction, or ⚙ settings (pauses the game).</li>
  * </ul>
  *
- * Automatic: shown once the screen is touched, hidden when a gamepad is used; or Always, or Off (the
- * ⚙ button alone). The layout -- where each control is, how big, what it does, which there are -- is
- * the player's: the editor (drag to move, then bigger / smaller / change / remove, or add).
+ * Show modes: Automatic (shown on touch, hidden when a gamepad is used), Always, or Off (⚙ only).
+ * The layout is editable in the layout editor.
  */
 final class TouchControls extends View {
 	static native void nativeButtons(int mask);
@@ -73,9 +70,9 @@ final class TouchControls extends View {
 
 	// --- Settings and layout ------------------------------------------------------------------------
 
-	static final String[] MODES = {"Automatic", "Always", "Off"};
+	private static final String[] MODES = {"Automatic", "Always", "Off"};
 
-	/** What the buttons can do: the action, its label on the button, its name */
+	/** Button actions: action, label on the button, name */
 	private static final String[][] BUTTON_ACTIONS = {
 			{"fire", "FIRE", "Fire (and Enter)"}, {"esc", "ESC", "Esc: back / leave the game"},
 			{"pause", "II", "Pause"}, {"menu", "⚙", "Touch controls settings"},
@@ -133,7 +130,7 @@ final class TouchControls extends View {
 		}
 	}
 
-	/* The game's 4:3 picture is in the middle; the controls sit beside it on wide screens */
+	/* Controls beside the 4:3 picture on wide screens */
 	private static final String DEFAULT_LAYOUT =
 			"dpad 0.115 0.64 74\n"
 			+ "button 0.885 0.66 48 fire FIRE\n"
@@ -198,7 +195,7 @@ final class TouchControls extends View {
 	private final Path arrow = new Path();
 	private int sent = -1;
 
-	/** A touch on none of the controls (while a name is asked for: brings the keyboard back) */
+	/** A touch that hits no control */
 	Runnable onEmptyTouch;
 
 	TouchControls(Activity activity) {
@@ -236,7 +233,7 @@ final class TouchControls extends View {
 		return false;
 	}
 
-	/** All of the controls shown (else, in Off, the settings button alone) */
+	/** All controls shown (in Off mode only the ⚙ button) */
 	private boolean full() {
 		return editing || mode == 1 || (mode == 0 && touchMode);
 	}
@@ -248,12 +245,12 @@ final class TouchControls extends View {
 	private void updateShown() {
 		boolean s = full() || mode == 2;
 		if (!s) releaseAll();
-		int v = s ? VISIBLE : INVISIBLE;	// (laid out meanwhile: a first touch can land on it at once)
+		int v = s ? VISIBLE : INVISIBLE;	// not GONE: stays laid out, so the first touch can hit it
 		if (getVisibility() != v) setVisibility(v);
 		invalidate();
 	}
 
-	/** Every touch on the activity (before the views): Automatic shows the controls */
+	/** Every touch on the activity, before the views see it */
 	void onAnyTouch(MotionEvent e) {
 		if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !touchMode) {
 			touchMode = true;
@@ -261,7 +258,6 @@ final class TouchControls extends View {
 		}
 	}
 
-	/** A gamepad was used: Automatic hides the controls */
 	void onGamepadKey(KeyEvent e) {
 		int src = e.getSource();
 		if (touchMode && ((src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
@@ -292,7 +288,7 @@ final class TouchControls extends View {
 		return Ui.dp(getContext(), k.size) * scale;
 	}
 
-	/** The control under a point: the nearest whose circle (and a margin round it) it is in */
+	/** The nearest control whose circle, plus a margin, contains the point */
 	private Control hit(float x, float y) {
 		Control best = null;
 		float bestD = Float.MAX_VALUE;
@@ -369,7 +365,7 @@ final class TouchControls extends View {
 		return true;	// every touch is the controls'
 	}
 
-	/** A d-pad's or stick's direction from where the thumb is: one of four, none near the middle */
+	/** D-pad or stick direction: one of four, none near the middle */
 	private void update(Pointer p) {
 		Control k = p.control;
 		if (k.kind.equals("button")) return;
@@ -381,7 +377,7 @@ final class TouchControls extends View {
 		if (Math.hypot(dx, dy) < dead) {
 			dir = 0;
 		} else {
-			// The held axis keeps it until the other is clearly further (no flicker on the diagonal)
+			// Favour the held axis so it doesn't flicker on the diagonal
 			boolean wasX = p.dir == B_LEFT || p.dir == B_RIGHT, wasY = p.dir == B_UP || p.dir == B_DOWN;
 			float ax = Math.abs(dx) * (wasX ? 1.3f : 1f), ay = Math.abs(dy) * (wasY ? 1.3f : 1f);
 			dir = ax >= ay ? (dx < 0 ? B_LEFT : B_RIGHT) : (dy < 0 ? B_UP : B_DOWN);
@@ -398,7 +394,7 @@ final class TouchControls extends View {
 		invalidate();
 	}
 
-	/** What the controls hold now, to the game */
+	/** Sends the held buttons to the game when they change */
 	private void send() {
 		int mask = 0;
 		for (Pointer p : pointers.values()) {
@@ -488,14 +484,13 @@ final class TouchControls extends View {
 		}
 	}
 
-	/** The four arrows of a d-pad or stick, the held one lit, at at (of r) from the middle */
+	/** The four arrows, the held one lit, at (at * r) from the middle */
 	private void drawArrows(Canvas canvas, float x, float y, float r, int dir, int alpha, float at) {
 		int[] dirs = {B_UP, B_DOWN, B_LEFT, B_RIGHT};
 		float[][] v = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 		float s = r * 0.2f;
 		for (int i = 0; i < 4; i++) {
 			float ax = x + v[i][0] * r * at, ay = y + v[i][1] * r * at;
-			// a triangle pointing out: its tip further out, its base across
 			arrow.reset();
 			arrow.moveTo(ax + v[i][0] * s, ay + v[i][1] * s);
 			arrow.lineTo(ax - v[i][0] * s * 0.6f + v[i][1] * s, ay - v[i][1] * s * 0.6f + v[i][0] * s);
@@ -518,21 +513,41 @@ final class TouchControls extends View {
 		return Color.argb(Math.max(0, Math.min(255, alpha)), Color.red(color), Color.green(color), Color.blue(color));
 	}
 
-	// --- Settings (the ⚙ button: the game paused meanwhile) -----------------------------------------
+	// --- Settings (the ⚙ button; the game is paused meanwhile) ---
 
 	private Dialog settings;
+	private AlertDialog alert;
+	private boolean closed;
+	private boolean reopenSettings;	// after Reset: shown again with the new values, still paused
 
-	/** A dialog closed: the system bars (and their space) hidden again */
+	/** Hides the system bars again when a dialog closes */
 	private final DialogInterface.OnDismissListener fullScreenAgain = new DialogInterface.OnDismissListener() {
 		@Override
 		public void onDismiss(DialogInterface d) {
-			Immersive.apply(activity);
+			if (!closed) Immersive.apply(activity);
 		}
 	};
-	private boolean reopenSettings;	// (Reset: shown again with the new values, the game still paused)
+
+	private void showAlert(AlertDialog.Builder b) {
+		if (closed) return;
+		alert = b.setOnDismissListener(fullScreenAgain).show();
+	}
+
+	private static AlertDialog.Builder alertBuilder(Context c) {
+		return new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+	}
+
+	/** From the activity's onDestroy: closes any dialog without reopening anything */
+	void close() {
+		closed = true;
+		if (alert != null && alert.isShowing()) alert.dismiss();
+		if (settings != null && settings.isShowing()) settings.dismiss();
+		alert = null;
+		settings = null;
+	}
 
 	void showSettings() {
-		if (settings != null && settings.isShowing()) return;
+		if (closed || activity.isFinishing() || (settings != null && settings.isShowing())) return;
 		pause(true);
 		final Context c = activity;
 		final Dialog d = new Dialog(c, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
@@ -556,29 +571,16 @@ final class TouchControls extends View {
 				d.dismiss();
 			}
 		});
-		list.addView(edit, wrap(c, 0));
+		list.addView(edit, wrap());
 
 		list.addView(sectionLabel(c, "Show"));
-		final LinearLayout modes = new LinearLayout(c);
-		modes.setOrientation(LinearLayout.HORIZONTAL);
-		for (int i = 0; i < MODES.length; i++) {
-			final int m = i;
-			Button b = Ui.secondaryButton(c, MODES[i]);
-			Ui.choiceOn(b, i == mode);
-			b.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					setSetting(c, "tc_mode", m);
-					reloadSettings();
-					for (int j = 0; j < modes.getChildCount(); j++) Ui.choiceOn((Button) modes.getChildAt(j), j == m);
-				}
-			});
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-					ViewGroup.LayoutParams.WRAP_CONTENT);
-			lp.rightMargin = Ui.dp(c, 6);
-			modes.addView(b, lp);
-		}
-		list.addView(modes);
+		list.addView(choiceRow(c, MODES, mode, new OnPick() {
+			@Override
+			public void pick(int i) {
+				setSetting(c, "tc_mode", i);
+				reloadSettings();
+			}
+		}));
 		TextView modeNote = Ui.text(c, "Automatic: shown once you touch the screen, hidden when a gamepad is used. "
 				+ "Off: the ⚙ button alone.", 12, Ui.DIM, Ui.BODY);
 		modeNote.setPadding(0, Ui.dp(c, 4), 0, 0);
@@ -588,26 +590,13 @@ final class TouchControls extends View {
 		list.addView(slider(c, "Opacity", "tc_opacity", 10, 100));
 
 		list.addView(sectionLabel(c, "Vibrate"));
-		final LinearLayout vib = new LinearLayout(c);
-		String[] onOff = {"On", "Off"};
-		for (int i = 0; i < 2; i++) {
-			final int on = 1 - i;
-			Button b = Ui.secondaryButton(c, onOff[i]);
-			Ui.choiceOn(b, haptic == (on == 1));
-			b.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					setSetting(c, "tc_haptic", on);
-					reloadSettings();
-					for (int j = 0; j < vib.getChildCount(); j++) Ui.choiceOn((Button) vib.getChildAt(j), (1 - j) == on);
-				}
-			});
-			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-					ViewGroup.LayoutParams.WRAP_CONTENT);
-			lp.rightMargin = Ui.dp(c, 6);
-			vib.addView(b, lp);
-		}
-		list.addView(vib);
+		list.addView(choiceRow(c, new String[]{"On", "Off"}, haptic ? 0 : 1, new OnPick() {
+			@Override
+			public void pick(int i) {
+				setSetting(c, "tc_haptic", i == 0 ? 1 : 0);
+				reloadSettings();
+			}
+		}));
 
 		LinearLayout bottom = new LinearLayout(c);
 		bottom.setOrientation(LinearLayout.HORIZONTAL);
@@ -628,8 +617,7 @@ final class TouchControls extends View {
 			}
 		});
 		bottom.addView(reset);
-		LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-				ViewGroup.LayoutParams.WRAP_CONTENT);
+		LinearLayout.LayoutParams rp = wrap();
 		rp.leftMargin = Ui.dp(c, 8);
 		bottom.addView(resume, rp);
 		list.addView(bottom);
@@ -641,6 +629,7 @@ final class TouchControls extends View {
 			@Override
 			public void onDismiss(DialogInterface di) {
 				settings = null;
+				if (closed) return;
 				Immersive.apply(activity);
 				if (reopenSettings) {
 					reopenSettings = false;
@@ -662,7 +651,7 @@ final class TouchControls extends View {
 			w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 			w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels * 9 / 10, Ui.dp(c, 520)),
 					ViewGroup.LayoutParams.WRAP_CONTENT);
-			// (not focusable while shown, so the system bars stay hidden)
+			// Not focusable while being shown, so the system bars stay hidden
 			w.setFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
 					android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
 		}
@@ -680,11 +669,35 @@ final class TouchControls extends View {
 		return t;
 	}
 
-	private static LinearLayout.LayoutParams wrap(Context c, int top) {
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+	private static LinearLayout.LayoutParams wrap() {
+		return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
 				ViewGroup.LayoutParams.WRAP_CONTENT);
-		lp.topMargin = Ui.dp(c, top);
-		return lp;
+	}
+
+	private interface OnPick {
+		void pick(int i);
+	}
+
+	/** A row of choice buttons, one picked */
+	private static LinearLayout choiceRow(Context c, String[] names, int picked, final OnPick onPick) {
+		final LinearLayout row = new LinearLayout(c);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		for (int i = 0; i < names.length; i++) {
+			final int n = i;
+			Button b = Ui.secondaryButton(c, names[i]);
+			Ui.choiceOn(b, i == picked);
+			b.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					onPick.pick(n);
+					for (int j = 0; j < row.getChildCount(); j++) Ui.choiceOn((Button) row.getChildAt(j), j == n);
+				}
+			});
+			LinearLayout.LayoutParams lp = wrap();
+			lp.rightMargin = Ui.dp(c, 6);
+			row.addView(b, lp);
+		}
+		return row;
 	}
 
 	private View slider(final Context c, final String title, final String id, final int min, int max) {
@@ -718,7 +731,7 @@ final class TouchControls extends View {
 	}
 
 	private void confirmReset(final Dialog settingsDialog) {
-		new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+		showAlert(alertBuilder(activity)
 				.setMessage("Put the touch controls back as they were at first: the layout, size, opacity and the rest?")
 				.setPositiveButton("Reset", new DialogInterface.OnClickListener() {
 					@Override
@@ -730,9 +743,7 @@ final class TouchControls extends View {
 						settingsDialog.dismiss();
 					}
 				})
-				.setNegativeButton("Cancel", null)
-				.setOnDismissListener(fullScreenAgain)
-				.show();
+				.setNegativeButton("Cancel", null));
 	}
 
 	// --- Editing ------------------------------------------------------------------------------------
@@ -787,9 +798,9 @@ final class TouchControls extends View {
 			int menus = 0;
 			for (Control k : controls) if (k.action.equals("menu")) menus++;
 			if (menus < 2) {
-				new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+				showAlert(alertBuilder(activity)
 						.setMessage("Keep one ⚙ button: it is the way back to these settings.")
-						.setPositiveButton("OK", null).setOnDismissListener(fullScreenAgain).show();
+						.setPositiveButton("OK", null));
 				return;
 			}
 		}
@@ -807,7 +818,7 @@ final class TouchControls extends View {
 		final Control k = selected;
 		if (k == null) return;
 		if (!k.kind.equals("button")) {
-			new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+			showAlert(alertBuilder(activity)
 					.setTitle("This control")
 					.setItems(PAD_NAMES, new DialogInterface.OnClickListener() {
 						@Override
@@ -816,14 +827,12 @@ final class TouchControls extends View {
 							saveLayout();
 							invalidate();
 						}
-					})
-					.setOnDismissListener(fullScreenAgain)
-				.show();
+					}));
 			return;
 		}
 		final String[] titles = new String[BUTTON_ACTIONS.length];
 		for (int i = 0; i < titles.length; i++) titles[i] = BUTTON_ACTIONS[i][2] + "   (" + BUTTON_ACTIONS[i][1] + ")";
-		new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+		showAlert(alertBuilder(activity)
 				.setTitle("This button does")
 				.setItems(titles, new DialogInterface.OnClickListener() {
 					@Override
@@ -834,9 +843,7 @@ final class TouchControls extends View {
 						invalidate();
 						if (onEditChanged != null) onEditChanged.run();
 					}
-				})
-				.setOnDismissListener(fullScreenAgain)
-				.show();
+				}));
 	}
 
 	private void addControl() {
@@ -850,7 +857,7 @@ final class TouchControls extends View {
 			titles.add("Button: " + b[2]);
 			lines.add("button 0.5 0.5 30 " + b[0] + " " + b[1]);
 		}
-		new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+		showAlert(alertBuilder(activity)
 				.setTitle("Add")
 				.setItems(titles.toArray(new String[0]), new DialogInterface.OnClickListener() {
 					@Override
@@ -864,13 +871,11 @@ final class TouchControls extends View {
 							if (onEditChanged != null) onEditChanged.run();
 						}
 					}
-				})
-				.setOnDismissListener(fullScreenAgain)
-				.show();
+				}));
 	}
 
 	private void resetLayout() {
-		new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+		showAlert(alertBuilder(activity)
 				.setMessage("Put the controls back where they were at first?")
 				.setPositiveButton("Reset", new DialogInterface.OnClickListener() {
 					@Override
@@ -882,12 +887,10 @@ final class TouchControls extends View {
 						if (onEditChanged != null) onEditChanged.run();
 					}
 				})
-				.setNegativeButton("Cancel", null)
-				.setOnDismissListener(fullScreenAgain)
-				.show();
+				.setNegativeButton("Cancel", null));
 	}
 
-	/** The layout editor, over the paused game; done runs when it closes */
+	/** The layout editor, over the paused game. done runs when it closes. */
 	void edit(final Runnable done) {
 		final ViewGroup parent = (ViewGroup) getParent();
 		releaseAll();
@@ -968,9 +971,5 @@ final class TouchControls extends View {
 
 	boolean isEditing() {
 		return editing;
-	}
-
-	boolean settingsShown() {
-		return settings != null && settings.isShowing();
 	}
 }

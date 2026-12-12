@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zoop
+Comment=Zoop (1995), ported from the DOS game
+Exec=zoop
+Icon=zoop
+Terminal=false
+Categories=Game;ArcadeGame;

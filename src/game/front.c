@@ -1569,7 +1569,8 @@ void SaveHiScores(char *name)
     UWORD i;
 
     fp = fopen(name, "wb");
-    // BUG: fp is not checked; a read-only directory crashes in fwrite
+    // the original doesn't check fp and crashes in fwrite when the file can't be written
+    if (fp == NULL) return;                 // PORT: fix
     for (i = 0; i < 5; i++) fwrite(&HiScores[i], sizeof(HISCORE), 1, fp);
     fclose(fp);
 }

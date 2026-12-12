@@ -24,7 +24,6 @@
 #define CTL_VOLUME      7
 #define CTL_PAN         10
 #define CTL_EXPRESSION  11
-#define CTL_CHAN_LOCK   110
 #define CTL_BANK_SEL    114
 #define CTL_FOR_LOOP    116
 #define CTL_NEXT_LOOP   117
@@ -146,7 +145,6 @@ static long gtl_size;
 
 static opl3_chip opl;
 
-static int music_level = 256, effects_level = 256;
 static int xmidi_master = 127, digital_master = 127;
 
 void cdecl AIL_startup(void)
@@ -231,7 +229,6 @@ struct ail_seq {
 	uint32_t len, pos;
 	uint32_t wait;
 	int loop_count;
-	int effects;                    /* uses channel locking: a sound effect, not music */
 	CHANNEL ch[16];
 	struct { int chan, note; uint32_t ticks; } off[MAX_NOTEOFFS];
 	int n_off;
@@ -289,7 +286,6 @@ static double chan_gain(struct ail_seq *s, int chan, int vel)
 {
 	CHANNEL *c = &s->ch[chan];
 	double g = (vel / 127.0) * (c->volume / 127.0) * (c->expression / 127.0) * (s->volume / 127.0);
-	g *= (s->effects ? effects_level : music_level) / 256.0;
 	g *= xmidi_master / 127.0;
 	return g;
 }
@@ -495,9 +491,6 @@ static void controller(struct ail_seq *s, int chan, int ctl, int val)
 		c->pan = val;
 		for (v = 0; v < OPL_VOICES; v++)
 			if (voice[v].on && voice[v].seq == s && voice[v].chan == chan) voice_pan(v);
-		break;
-	case CTL_CHAN_LOCK:
-		s->effects = 1;
 		break;
 	case CTL_BANK_SEL:
 		c->bank = val;
@@ -744,7 +737,6 @@ S32 cdecl AIL_init_sequence(HSEQUENCE s, void *start, S32 num)
 	s->wait = 0;
 	s->n_loop = 0;
 	s->loop_count = 1;
-	s->effects = 0;
 	s->volume = s->vol_target = 127;
 	s->vol_step = 0;
 	s->synth = the_mdi.synth;
@@ -849,21 +841,17 @@ void cdecl AIL_destroy_wave_synthesizer(HWAVESYNTH ws)
 	int i;
 	if (!ws) return;
 	plat_audio_lock();
-	for (i = 0; i < MAX_SEQS; i++) if (seqs[i].synth == ws) seqs[i].synth = NULL;
+	for (i = 0; i < MAX_SEQS; i++) {
+		if (seqs[i].synth == ws) {
+			int c;
+			seqs[i].synth = NULL;
+			for (c = 0; c < 16; c++) seqs[i].ch[c].wave = NULL;     /* wave_note_on needs synth */
+		}
+	}
 	for (i = 0; i < WAVE_VOICES; i++) wvoice[i].on = 0;
 	if (the_mdi.synth == ws) the_mdi.synth = NULL;
 	plat_audio_unlock();
 	free(ws);
-}
-
-void AIL_port_set_levels(int music, int effects)
-{
-	int i;
-	plat_audio_lock();
-	music_level = music;
-	effects_level = effects;
-	for (i = 0; i < OPL_VOICES; i++) if (voice[i].on) voice_level(i);
-	plat_audio_unlock();
 }
 
 /* ------------------------------------------------------------------ */

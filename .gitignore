@@ -1,16 +1,29 @@
 # Build output
 build*/
 out/
+release/
 .vs/
+.vscode/
+.idea/
 *.exe
 *.EXE
 *.dll
 *.OBJ
 *.obj
 *.err
+*.apk
+*.aab
 __pycache__/
 *.pyc
-release/
+.DS_Store
+Thumbs.db
+
+# Signing keys and local settings, never commit these
+keystore.properties
+*.jks
+*.keystore
+local.properties
+.env
 
 # Game files are not part of the repo, use your own
 Zoop95/

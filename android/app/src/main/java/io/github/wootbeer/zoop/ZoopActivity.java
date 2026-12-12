@@ -17,14 +17,14 @@ import android.view.inputmethod.InputMethodManager;
 
 import org.libsdl.app.SDLActivity;
 
-/* SDL runs the game (libmain.so, which has SDL2 built in); the touch
-   controls (TouchControls) are drawn over it. */
+/* SDL runs the game (libmain.so); the touch controls are drawn over it. */
 public class ZoopActivity extends SDLActivity {
     private TouchControls touch;
     private NameKeyboard ownKeyboard;
     private boolean nameOn;
     private float nameY;
 
+    // Called by SDLActivity
     @Override
     protected String[] getLibraries() {
         return new String[] { "main" };
@@ -32,20 +32,19 @@ public class ZoopActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // The whole screen, camera cutouts included
+        // Use the whole screen, camera cutouts included
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams attrs = getWindow().getAttributes();
             attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(attrs);
         }
-        // The window is the whole screen whether the system bars are shown or not, so it is
-        // never laid out smaller while they are and left so when they go (a black band)
+        // Black band fix: the window always covers the whole screen, so it is never laid out
+        // smaller while the system bars show and left that way when they hide
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         super.onCreate(savedInstanceState);
         if (mLayout == null) return;
-        // The game's surface is the full screen's size from the start (as Descent GX's): the view
-        // is smaller for a moment before the navigation bar is hidden, and a surface that followed
-        // it would keep a black band where the bar was
+        // Black band fix: the surface is fixed at the full screen size. The view is briefly
+        // smaller before the nav bar hides, and a surface that followed it kept a band there
         Display display = getWindowManager().getDefaultDisplay();
         Point size = new Point();
         display.getRealSize(size);
@@ -71,14 +70,27 @@ public class ZoopActivity extends SDLActivity {
         if (hasFocus) Immersive.apply(this);
     }
 
-    // --- Typing a high score name -------------------------------------------------------------
+    @Override
+    protected void onDestroy() {
+        nameOn = false;
+        View root = getWindow().getDecorView();
+        root.removeCallbacks(askKeyboard);
+        root.removeCallbacks(fallback);
+        root.removeCallbacks(watch);
+        hideOwnKeyboard();
+        if (touch != null) touch.close();
+        super.onDestroy();
+    }
 
-    /** native callback (plat_sdl.c): the game asks for a name (y: where it is, of the screen's height) */
+    // --- High score name entry ---
+
+    /** Called from plat_sdl.c over JNI. y is the name's position as a fraction of screen height. */
     @SuppressWarnings("unused")
     public void nameEntry(final boolean on, final float y) {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (isFinishing()) return;
                 nameOn = on;
                 nameY = y;
                 if (on) {
@@ -90,30 +102,26 @@ public class ZoopActivity extends SDLActivity {
         });
     }
 
-    /** The system's keyboard (SDL's text box focused), or, if it doesn't come up, Zoop's own */
+    /** The system keyboard first; Zoop's own after 2.5 s only if the system one isn't up */
     private void showKeyboard() {
         if (ownKeyboard != null) return;
-        // SDL adds its text box and asks for the keyboard at once, which the system can ignore
-        // while the box isn't in the window yet: ask again once it is
-        final View root = getWindow().getDecorView();
-        root.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                requestSystemKeyboard();
-            }
-        }, 120);
-        root.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                requestSystemKeyboard();
-            }
-        }, 450);
-        // Zoop's own only if the system's still isn't up a while later (never both: see watch)
+        // SDL asks for the keyboard before its text box is in the window, and the system
+        // can ignore that: ask again a little later
+        View root = getWindow().getDecorView();
+        root.postDelayed(askKeyboard, 120);
+        root.postDelayed(askKeyboard, 450);
         root.removeCallbacks(fallback);
         root.postDelayed(fallback, 2500);
         root.removeCallbacks(watch);
         root.postDelayed(watch, 300);
     }
+
+    private final Runnable askKeyboard = new Runnable() {
+        @Override
+        public void run() {
+            requestSystemKeyboard();
+        }
+    };
 
     private final Runnable fallback = new Runnable() {
         @Override
@@ -122,7 +130,7 @@ public class ZoopActivity extends SDLActivity {
         }
     };
 
-    /** While a name is asked for: if the system's keyboard comes up, Zoop's own goes */
+    /** Never both keyboards: if the system one comes up, Zoop's own goes */
     private final Runnable watch = new Runnable() {
         @Override
         public void run() {
@@ -134,7 +142,7 @@ public class ZoopActivity extends SDLActivity {
 
     @SuppressWarnings("deprecation")
     private void requestSystemKeyboard() {
-        Object edit = mTextEdit;    // (SDL's DummyEdit: a View, its class not public)
+        Object edit = mTextEdit;    // SDL's DummyEdit, a package-private View
         if (!nameOn || ownKeyboard != null || !(edit instanceof View)) return;
         View v = (View) edit;
         v.setVisibility(View.VISIBLE);
@@ -143,7 +151,7 @@ public class ZoopActivity extends SDLActivity {
         if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_FORCED);
     }
 
-    /** The system's keyboard is up: by its insets, or by the window panned / shrunk for it */
+    /** By the IME insets, or by the window being panned or shrunk for the keyboard */
     private boolean systemKeyboardShown() {
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
@@ -161,7 +169,7 @@ public class ZoopActivity extends SDLActivity {
 
     private void showOwnKeyboard() {
         if (mLayout == null || ownKeyboard != null) return;
-        // (and the system's away, should it be up after all: never both)
+        // Hide the system keyboard in case it came up after all
         Object edit = mTextEdit;
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null && edit instanceof View) imm.hideSoftInputFromWindow(((View) edit).getWindowToken(), 0);
@@ -176,7 +184,7 @@ public class ZoopActivity extends SDLActivity {
         ownKeyboard = null;
     }
 
-    // --- Input ----------------------------------------------------------------------------------
+    // --- Input ---
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
@@ -187,7 +195,7 @@ public class ZoopActivity extends SDLActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (touch != null) {
-            // The layout editor is touch only; the game is paused meanwhile
+            // The layout editor is touch only
             if (touch.isEditing() && event.getKeyCode() == KeyEvent.KEYCODE_BACK) return true;
             touch.onGamepadKey(event);
         }

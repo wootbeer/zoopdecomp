@@ -1,7 +1,7 @@
 Decomp
 ======
 
-The aim is source in `src/` that compiles with Watcom C/C++ 10.0a to the same bytes as the game code in the original GLOAD.EXE.  
+Source in `src/` that compiles with Watcom C/C++ 10.0a to the same bytes as the game code in the original GLOAD.EXE.  
 The libraries linked into it (Miles AIL 3.03, UniVBE's UVBELib, the Watcom C run-time) are not decompiled. The port replaces them.
 
 `src/` here is kept as the decompilation of the original: changes to it are for matching only. The port builds its own copy, `../src/game`,
@@ -46,23 +46,16 @@ Tools
 
 Compiler
 --------
-The game was built with WATCOM C/C++ **10.0a** (the CD's compiler is "10.0 level a"; the September 1994 A-level patches are already applied).
-The library code linked into GLOAD.EXE is the 10.0a run-time library, A-level modules (grownear, timeutil, sigsy, cstrt386) included,
-and 10.0a compiles the game's functions with the instruction scheduling the exe has, which the earlier "10.0 Limited Availability" CD (code generator 10.0beta1) did not.  
-The game was compiled as C++, with `wpp386 -5r -s -oxat -zp4`. `-oxate` and `-oe=N` change which calls are expanded inline and match fewer functions; with `-oe` above 20, 10.0a hangs on zoop.c.
-The giveaway is byte tests: `if (SoundInstalled == FALSE)` is `cmp byte ptr [x], 0` from wcc386 but `xor eax, eax / mov al, [x] / test eax, eax` from wpp386, which is what the exe has.
-`-5r` (Pentium scheduling) shows in read-modify-writes done through a register.
-`-oe` (inline user functions) shows in a quirk of 10.0: a call that comes before the callee's definition in the file is expanded inline,
-the definition is then compiled as a normal function and later calls call it. So PANELUpdate has ScoreTrack, KillsTrack and LevelsTrack expanded
-while copies of them sit further on, and the source keeps the original function order for that to happen.
-Functions with no copy in the exe (BoxCol, RandQuad, RandLine) were `inline` and are `static INLINE` here.
-The sources stay C that is also valid C++ (casts on `malloc`, no C-only constructs), so the port builds as C and `tools/build.sh` builds them as C++.
-`match.py` reads Watcom's C++ names (`W?name$n(...)`), and branches to other functions count as matching when they go to the same function, since those addresses depend on the sizes of everything in between.
+The game was built with WATCOM C/C++ 10.0a, as C++: `wpp386 -5r -s -oxat -zp4`.
+- The run-time library linked into GLOAD.EXE is 10.0a's, with the A-level patch modules (grownear, timeutil, sigsy, cstrt386).
+- `wpp386`, not `wcc386`: `if (SoundInstalled == FALSE)` is `xor eax, eax / mov al, [x] / test eax, eax` in the exe; wcc386 makes `cmp byte ptr [x], 0`.
+- `-5r` shows in read-modify-writes done through a register.
+- `-oxate` or `-oe=N` inline more and match fewer functions. With `-oe` above 20, 10.0a hangs on zoop.c.
 
+The sources stay C that is also valid C++ (casts on `malloc`), so the port builds them as C and `tools/build.sh` as C++.
+`match.py` reads Watcom's C++ names (`W?name$n(...)`). A branch to another function counts as matching when it goes to the same function.
 
-Open Watcom 2.0 is a descendant and gets close (a few functions match already), but its register allocation and instruction choice differ in many places:
-it uses memory operands where 10.0 loads to a register first (`sub [GameClock], eax`), and it saves fewer registers around calls.
-So the byte match needs the real 10.0 compiler.
+Open Watcom 2.0 gets close but differs in register use and instruction choice in many places, so the byte match needs the real 10.0a.
 
 Calling conventions seen in the exe:
 - Game functions: Watcom register calling, arguments in EAX, EDX, EBX, ECX, callee saves what it uses
@@ -85,16 +78,12 @@ What is left:
 - PCXImageLoad (stack slots) and GFXLoad in gfxsound.c, and in front.c LogoPlace (LogoMove only jumps into its epilogue), PalGroupFlash, AudioScreen, FONTPrint, FONTPrintNoSpace and EnterName
 
 Notes from the matching so far:
-- With `-oxat`, 10.0a expands no ordinary function inline. Where the exe has a function's body inside another (ScoreTrack, KillsTrack and LevelsTrack in PANELUpdate,
-  GRAPHICUpdate in GMorphPal, PCXImageReadLine in PCXImageReadImage) the body is written out by hand, with a comment. The original may have been built with `-oe` for those files.
-- A bit test needs a cast on its result, `(UWORD)(x & 0x0f)`, to get the exe's `test reg, imm` instead of `and` plus a zero extension.
-- The exe has unused out-of-line copies of RandLine, RandQuad and HZClock after main. Emitting them (COMDATs) also empties the code generator's peephole queue,
-  which stops later functions from jumping into earlier functions' epilogues. `(void)RandQuad; (void)RandLine; (void)HZClock;` in SelectLine makes 10.0a emit them;
-  the original's construct is not known. `tools/omf.py` reads COMDATs and compares them as functions of their own.
-- Locals are given stack slots when their enclosing `{ }` block opens, in reverse order of first use, and then sorted by size with an unstable sort.
-  So the one lever on slot order is which block a variable is declared in: many functions matched once a local moved into an inner block, as ZOOP.OLD often does (`for (UWORD i = ...)`, `{ UWORD ex = e->x, ey = e->y; ... }`).
-- Reusing a parameter as a loop counter, as the original does in SoundPlay, changes which register it lives in.
-- Initialisers matter, declaration order and names do not: `int x = 0;` versus a later `x = 0;` changes when the code generator first sees x, and with it registers and stack slots.
-- Stack slots and register choice come out of unstable sorts in the code generator (as in Open Watcom's), so they shift only when the set of temporaries changes.
-- Watcom merges identical function tails across functions, so a change in one function can move another's `ret` jumps.
-
+- 10.0a with `-oxat` inlines no ordinary function. Where the exe has one function's body inside another (ScoreTrack, KillsTrack and LevelsTrack in PANELUpdate,
+  GRAPHICUpdate in GMorphPal, PCXImageReadLine in PCXImageReadImage), the body is written out by hand, with a comment. Those files may have been built with `-oe`.
+- A bit test needs a cast on its result, `(UWORD)(x & 0x0f)`, to get the exe's `test reg, imm`.
+- The exe has unused copies of RandLine, RandQuad and HZClock after main. Emitting them also stops later functions from jumping into earlier functions' epilogues.
+  `(void)RandQuad; (void)RandLine; (void)HZClock;` in SelectLine makes 10.0a emit them; what the original source did is not known. `tools/omf.py` compares them as functions of their own.
+- Locals get stack slots when their `{ }` block opens, in reverse order of first use, then sorted by size with an unstable sort.
+  So the block a variable is declared in matters, as in ZOOP.OLD (`for (UWORD i = ...)`). Initialisers matter too; declaration order and names don't.
+- Reusing a parameter as a loop counter, as in SoundPlay, changes which register it lives in.
+- Watcom merges identical function endings across functions, so a change in one function can move another's jumps.

@@ -4,7 +4,7 @@ point and from every fixup that points into code.
 usage: python funcs.py GLOAD.EXE > funcs.txt
 Prints: start end callers-count first-string-referenced
 """
-import sys, struct
+import sys
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 sys.path.insert(0, __import__('os').path.dirname(__file__))

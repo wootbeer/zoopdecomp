@@ -2,24 +2,22 @@
 
 usage: python3 gen_gfxcomp8.py [GLOAD.EXE] > gfxcomp8.asm
 
-The 256 run handlers were written by hand: which pixels share a load, al or ah,
-byte/word/dword splits and three outright bugs follow no rule, so they cannot be
-regenerated from a formula without losing the byte match.  This script therefore
-lifts their instruction lists from the exe once (with capstone) and prints them
-as plain assembly, with a label and pixel picture per handler; the rest of the
-file (table, the two blit routines) is written out here.  gfxcomp8.asm is the
-source; rerun this only to recreate it.
+The 256 run handlers were written by hand (load splits and three bugs follow
+no rule), so they are lifted from the exe with capstone and printed as plain
+assembly, with a label and pixel picture each; the table and the two blit
+routines are written out here. gfxcomp8.asm is the source; rerun this only to
+recreate it.
 
 Check: wasm -fo=g8.o gfxcomp8.asm, then compare with the exe (see
-notes/gfxcomp8.md, "Checking the bytes").
+notes/gfxcomp8.md, "Checking").
 """
 import os, struct, sys
 
 import capstone
-from capstone.x86 import X86_OP_REG, X86_OP_MEM, X86_OP_IMM
+from capstone.x86 import X86_OP_REG, X86_OP_IMM
 
 here = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(here, '..', '..', 'tools'))
+sys.path.insert(0, here)
 from le import LE
 
 START, TABLE, BLIT, SBLIT, END = 0x1b988, 0x1cf6c, 0x1d36c, 0x1d948, 0x1e5a4

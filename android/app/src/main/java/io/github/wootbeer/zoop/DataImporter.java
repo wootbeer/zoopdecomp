@@ -15,18 +15,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Walking a picked folder (Storage Access Framework tree, or a plain path on devices without a
- * folder picker) and copying files out of it into app storage. From the Descore asset picker
- * (Descent GX), used by {@link ImportActivity}.
+ * Lists a picked folder (a Storage Access Framework tree, or a typed path on devices without a
+ * folder picker) and copies files out of it into app storage. Used by {@link ImportActivity}.
  */
 final class DataImporter {
 	private DataImporter() {
 	}
 
-	/**
-	 * A file or folder in the picked location: either a SAF document (tree URI + document id)
-	 * or, for the typed-path route, a plain File.
-	 */
+	/** A file or folder: a SAF document (tree URI + document id) or, for a typed path, a File */
 	static final class Source {
 		final String name;
 		final boolean isDir;
@@ -57,7 +53,7 @@ final class DataImporter {
 		}
 	}
 
-	/** One file to copy: where from, and its path relative to the game's data folder. */
+	/** One file to copy, with its path relative to the game's data folder */
 	static final class CopyJob {
 		final Source src;
 		final String destPath;
@@ -73,10 +69,8 @@ final class DataImporter {
 	}
 
 	/**
-	 * True if ACTION_OPEN_DOCUMENT_TREE opens a real folder picker. Android TV / Google TV
-	 * builds often have no picker but do have a "framework package stubs" app that claims the
-	 * intent and only shows "You don't have an app for that" -- so no ActivityNotFoundException
-	 * is thrown. Treat no handler, or only a stub handler, as no picker.
+	 * False if ACTION_OPEN_DOCUMENT_TREE has no handler, or only a stub one: many Android TV
+	 * builds have a "framework package stubs" app that takes the intent and just shows an error.
 	 */
 	static boolean hasUsableFolderPicker(Context context) {
 		try {
@@ -92,7 +86,7 @@ final class DataImporter {
 				return false;
 			}
 		} catch (RuntimeException e) {
-			// Can't tell -- let the normal launch (and its ActivityNotFoundException fallback) decide.
+			// Can't tell: let the launch and its ActivityNotFoundException fallback decide
 		}
 		return true;
 	}
@@ -108,8 +102,7 @@ final class DataImporter {
 			}
 			return out;
 		}
-		// (Some storage providers -- USB drives and SD cards on TVs and older phones -- throw here
-		// instead of returning nothing: a folder they won't list is an empty one, not a crash.)
+		// Some providers (USB drives, SD cards) throw here: treat it as an empty folder
 		Cursor cursor;
 		try {
 			Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(dir.treeUri, dir.docId);
@@ -132,7 +125,7 @@ final class DataImporter {
 					continue;
 				}
 				boolean isDir = DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2));
-				// (no size, or 0, from some providers: -1, copied without the same-size skip)
+				// Some providers report no size or 0: -1 means always copy
 				long size = cursor.isNull(3) ? -1 : cursor.getLong(3);
 				if (size == 0 && !isDir) size = -1;
 				out.add(new Source(name, isDir, size, dir.treeUri, cursor.getString(0), null));
@@ -152,7 +145,7 @@ final class DataImporter {
 		return null;
 	}
 
-	/** Adds a copy job for every file in the folder and its subfolders, keeping the layout. */
+	/** Adds a copy job for every file in the folder and its subfolders */
 	static void collectAll(Context context, Source dir, String prefix, int depth, List<CopyJob> out) {
 		if (depth > 4 || out.size() > 2000) {
 			return;
@@ -167,9 +160,8 @@ final class DataImporter {
 	}
 
 	/**
-	 * Copies the files into a game's data folder (via a .tmp file, so a failed copy never leaves a
-	 * truncated file behind). Files already present with the same size are skipped. Runs on a
-	 * background thread. Returns null on success, or a user-facing error message.
+	 * Copies the files into the data folder via .tmp files, skipping files already there with the
+	 * same size. Runs on a background thread. Returns null on success, else an error message.
 	 */
 	static String copy(Context context, File gamedata, List<CopyJob> jobs, Progress progress) {
 		long total = 0;
@@ -219,12 +211,12 @@ final class DataImporter {
 					progress.update(label, done, total);
 				}
 			} catch (IOException | RuntimeException e) {
-				// (RuntimeException: a provider's SecurityException or IllegalArgumentException, as
-				// some USB drives and SD cards give -- an error message, not a crash)
+				// RuntimeException: SecurityException etc. from some providers
 				//noinspection ResultOfMethodCallIgnored
 				temp.delete();
-				return "Couldn't copy " + j.destPath + ": " + e.getMessage()
-						+ (e.getMessage() != null && e.getMessage().contains("ENOSPC") ? " (device storage is full)" : "");
+				String why = e.getMessage() != null ? e.getMessage() : e.toString();
+				return "Couldn't copy " + j.destPath + ": " + why
+						+ (why.contains("ENOSPC") ? " (device storage is full)" : "");
 			} finally {
 				closeQuietly(in);
 				closeQuietly(out);

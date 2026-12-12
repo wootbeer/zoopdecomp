@@ -150,7 +150,6 @@ void port_delay(unsigned ms)
 void KEYSetup(void)
 {
 	memset((void *)KEY, 0, sizeof KEY);
-	plat_key_clear();
 }
 
 void KEYReset(void)
@@ -193,9 +192,8 @@ int port_int386(int n, union REGS *in, union REGS *out)
 
 int port_int386x(int n, union REGS *in, union REGS *out, struct SREGS *s)
 {
-	(void)s;
+	(void)n; (void)s;
 	*out = *in;
-	(void)n;
 	return out->x.eax;
 }
 
@@ -282,11 +280,11 @@ LINE *port_gline(int n)
 }
 
 /* ------------------------------------------------------------------ */
-/* C library                                                           */
+/* C library. int and long are 32 bits under Watcom.                   */
 
-static char *to_base(unsigned long v, int neg, char *buf, int radix)
+static char *to_base(uint32_t v, int neg, char *buf, int radix)
 {
-	char tmp[40];
+	char tmp[32];
 	int n = 0, i = 0;
 	if (radix < 2 || radix > 36) radix = 10;
 	do {
@@ -302,14 +300,13 @@ static char *to_base(unsigned long v, int neg, char *buf, int radix)
 
 char *port_itoa(int value, char *buf, int radix)
 {
-	if (radix == 10 && value < 0) return to_base(0ul - (unsigned long)(unsigned)value, 1, buf, radix);
-	return to_base((unsigned)value, 0, buf, radix);
+	if (radix == 10 && value < 0) return to_base(0u - (uint32_t)value, 1, buf, radix);
+	return to_base((uint32_t)value, 0, buf, radix);
 }
 
 char *port_ltoa(long value, char *buf, int radix)
 {
-	if (radix == 10 && value < 0) return to_base(0ul - (unsigned long)value, 1, buf, radix);
-	return to_base((unsigned long)value, 0, buf, radix);
+	return port_itoa((int)value, buf, radix);
 }
 
 FILE *port_fopen(const char *name, const char *mode)
@@ -326,7 +323,7 @@ static void shutdown_at_exit(void)
 	plat_shutdown();
 }
 
-/* plat_sdl.c's main() calls this, so SDL can wrap main where it needs to */
+/* called by main() in plat_sdl.c, which SDL may wrap */
 int port_main(int argc, char *argv[])
 {
 	setvbuf(stdout, NULL, _IONBF, 0);

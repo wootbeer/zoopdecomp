@@ -67,7 +67,7 @@ esi still advances by the right amount in all three, so the rest of the sprite i
 
 ## Checking
 
-Bytes of the asm (scripts in the scratchpad, not part of the outputs):
+Bytes of the asm:
 
     python3 tools/gen_gfxcomp8.py > src/gfxcomp8.asm
     /opt/ow/binl64/wasm -q -fo=g8.o src/gfxcomp8.asm
@@ -75,7 +75,7 @@ Bytes of the asm (scripts in the scratchpad, not part of the outputs):
 
 Result: 11292/11292 bytes identical, relocation sets equal, relocated targets equal.
 
-C against the original: the original code bytes (with LE fixups applied) were run under unicorn and compared with `gfxcomp8.c` built as a shared library, on random 640 wide destination buffers at random x: all 934 ZOOP.OUT frames, 300 random images and 50 images made of the three buggy masks, both entry points: 2568 runs, all identical. The emulation also confirmed that both routines return with every register as it was. A copy of the C with one bug case removed fails the test, so it does catch differences. Sheets of frames drawn by the C version: `/tmp/claude-0/s/286681796227/scratchpad/sprites/*.png` (LEVPLAY1.PAL).
+C against the original: the original code (LE fixups applied) was run under unicorn against `gfxcomp8.c` built as a shared library, on random 640 wide buffers at random x: all 934 ZOOP.OUT frames, 300 random images and 50 images of the three buggy masks, both entry points. 2568 runs, all identical, and both routines preserve every register. A copy of the C with one bug case removed fails the test, so the test does catch differences.
 
 ## Globals / names
 

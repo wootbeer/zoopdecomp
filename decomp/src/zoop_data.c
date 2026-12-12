@@ -2,8 +2,7 @@
  * zoop_data.c - the main module's global data, in the order the original
  * declared it (the exe has them in this order; see data.txt for addresses).
  * Initialised tables are filled from GLOAD.EXE, not from ZOOP.OLD.
- * Also holds the front end module's initialised tables until that module
- * is written.
+ * Also holds the front end module's initialised tables.
  */
 #include "zoop.h"
 
@@ -223,8 +222,8 @@ UDWORD CircA[448*2];                     // 0x13b574 LoseSequence uses it as WOR
 BOOL CheckUV;                            // 0x13c374
 
 //===========================================================================
-// Front end module, initialised (_DATA 0x427ec-0x42e7c); move these to the
-// front end source when it is written. Layouts not worked out yet.
+// Front end module, initialised (_DATA 0x427ec-0x42e7c). Layouts not
+// worked out yet.
 //===========================================================================
 
 // 0x427ec (x, y) screen points, read by 0x1eb28/0x1ec34/0x1edf0

@@ -53,22 +53,22 @@ typedef void (cdecl *AILTIMERCB)(U32 user);
 
 /* A wave library entry, as in ZOOP.WVL */
 typedef struct {
-	S32  bank;
-	S32  patch;
-	S32  root_key;
+	S32 bank;
+	S32 patch;
+	S32 root_key;
 	U32 file_offset;
 	U32 size;
-	S32  format;
+	S32 format;
 	U32 flags;
-	S32  playback_rate;
+	S32 playback_rate;
 } WAVE_ENTRY;
 
 void       cdecl AIL_startup(void);
 void       cdecl AIL_shutdown(void);
-S32       cdecl AIL_set_preference(U32 number, S32 value);
+S32        cdecl AIL_set_preference(U32 number, S32 value);
 
 HTIMER     cdecl AIL_register_timer(AILTIMERCB fn);
-U32      cdecl AIL_set_timer_user(HTIMER timer, U32 user);
+U32        cdecl AIL_set_timer_user(HTIMER timer, U32 user);
 void       cdecl AIL_set_timer_period(HTIMER timer, U32 microseconds);
 void       cdecl AIL_set_timer_frequency(HTIMER timer, U32 hertz);
 void       cdecl AIL_start_timer(HTIMER timer);
@@ -76,21 +76,21 @@ void       cdecl AIL_stop_timer(HTIMER timer);
 void       cdecl AIL_release_timer_handle(HTIMER timer);
 void       cdecl AIL_release_all_timers(void);
 
-S32       cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi);
-S32       cdecl AIL_install_DIG_INI(HDIGDRIVER *dig);
+S32        cdecl AIL_install_MDI_INI(HMDIDRIVER *mdi);
+S32        cdecl AIL_install_DIG_INI(HDIGDRIVER *dig);
 void       cdecl AIL_uninstall_MDI_driver(HMDIDRIVER mdi);
 void       cdecl AIL_uninstall_DIG_driver(HDIGDRIVER dig);
 
 HSEQUENCE  cdecl AIL_allocate_sequence_handle(HMDIDRIVER mdi);
 void       cdecl AIL_release_sequence_handle(HSEQUENCE seq);
-S32       cdecl AIL_init_sequence(HSEQUENCE seq, void *start, S32 sequence_num);
+S32        cdecl AIL_init_sequence(HSEQUENCE seq, void *start, S32 sequence_num);
 void       cdecl AIL_start_sequence(HSEQUENCE seq);
 void       cdecl AIL_stop_sequence(HSEQUENCE seq);
 void       cdecl AIL_resume_sequence(HSEQUENCE seq);
 void       cdecl AIL_end_sequence(HSEQUENCE seq);
 void       cdecl AIL_set_sequence_volume(HSEQUENCE seq, S32 volume, S32 milliseconds);
 void       cdecl AIL_set_sequence_loop_count(HSEQUENCE seq, S32 loop_count);
-U32      cdecl AIL_sequence_status(HSEQUENCE seq);
+U32        cdecl AIL_sequence_status(HSEQUENCE seq);
 
 HWAVESYNTH cdecl AIL_create_wave_synthesizer(HDIGDRIVER dig, HMDIDRIVER mdi, void *wave_lib, S32 polyphony);
 void       cdecl AIL_destroy_wave_synthesizer(HWAVESYNTH ws);
@@ -100,8 +100,8 @@ void       cdecl AIL_set_digital_master_volume(HDIGDRIVER dig, S32 vol);
 
 /* AIL DOS support library */
 void *     cdecl FILE_read(char *name, void *dest);    /* dest NULL = malloc'd */
-S32       cdecl FILE_size(char *name);                /* -1 if missing */
-S32       cdecl AIL_vmm_lock(void *p, U32 size);
+S32        cdecl FILE_size(char *name);                /* -1 if missing */
+S32        cdecl AIL_vmm_lock(void *p, U32 size);
 
 /* --- for the platform layer --- */
 
@@ -111,9 +111,6 @@ void AIL_port_render(int16_t *out, int frames);
 
 /* Runs the timer callbacks that are due. now_us is a monotonic clock. */
 void AIL_port_service_timers(uint64_t now_us);
-
-/* Settings from the port's menu: 0-256, 256 is the original level. */
-void AIL_port_set_levels(int music, int effects);
 
 /* Provided by the platform layer */
 void  plat_audio_lock(void);

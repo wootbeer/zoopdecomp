@@ -347,10 +347,9 @@ void MorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 
 // 0x113dc
 // Special morph palette that updates graphics while morphing - temporary.
-// The original has GRAPHICUpdate (with NET_Update and BACKRefresh) expanded
-// inline here, though they are ordinary functions called everywhere else; it
-// came from calling GRAPHICUpdate before its definition. 10.0a with -oxat does
-// not expand it, so the bodies are written out.
+// Written out by hand: the exe has GRAPHICUpdate (with NET_Update and
+// BACKRefresh) inlined here, as it was called before its definition.
+// 10.0a with -oxat does not inline it.
 void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 {
     UWORD p=0;
@@ -1137,29 +1136,15 @@ void GRAPHICUpdateNotVisible(void)
 }
 
 //---------------------------------------------------------------------------
-// Score functions: PANELUpdate has ScoreTrack, KillsTrack and LevelsTrack
-// (with PadLeadingZeros) expanded inline. Their own copies, never called,
-// come after the setup functions, as in ZOOP.OLD.
-//---------------------------------------------------------------------------
-
-
-//---------------------------------------------------------------------------
-
-
-//---------------------------------------------------------------------------
-
-
-//---------------------------------------------------------------------------
-
-
+// Score functions
 //---------------------------------------------------------------------------
 
 // 0x128f0
-// The original has ScoreTrack, KillsTrack (with PadLeadingZeros) and
-// LevelsTrack expanded inline here, while their own copies further on are
-// never called: the compiler expanded calls that came before the callee's
-// definition. 10.0a with -oxat does not do that, so the bodies are written
-// out here (a return in them becomes a jump to the end of their block).
+// Written out by hand: the exe has ScoreTrack, KillsTrack (with
+// PadLeadingZeros) and LevelsTrack inlined here, as they were called before
+// their definitions; their own copies, never called, come after the setup
+// functions as in ZOOP.OLD. A return in them becomes a jump to the end of
+// their block.
 void PANELUpdate(void)
 {
     {   // ScoreTrack()
@@ -1816,11 +1801,10 @@ BOOL SelectLine( UWORD *q, UWORD *l )
 	DWORD i;
 	UWORD rquad,rline,minl,quadline,rsl,minw,qd,cposs;
 
-	// Not calls: these name the inline functions, so wpp emits their
-	// out-of-line copies (COMDATs) here, as in the exe. Emitting them also
-	// flushes the code generator's peephole queue, which stops later
-	// functions sharing the epilogues of earlier ones (CheckPause, ExplodeBomb3,
-	// KillsTrack, LevelsTrack, Zoop).
+	// Not calls: naming the inline functions makes wpp emit their out-of-line
+	// copies (COMDATs) here, as in the exe. It also flushes the peephole
+	// queue, so later functions don't share epilogues with earlier ones
+	// (CheckPause, ExplodeBomb3, KillsTrack, LevelsTrack, Zoop).
 	(void)RandQuad; (void)RandLine; (void)HZClock;
 
 	// Select random quad & line

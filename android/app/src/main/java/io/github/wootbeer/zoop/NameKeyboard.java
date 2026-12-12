@@ -15,10 +15,9 @@ import android.widget.TextView;
 import org.libsdl.app.SDLActivity;
 
 /**
- * Zoop's own keyboard for a high score name, for when the system's can't come up (on handhelds
- * whose built-in controls count as a physical keyboard, Android keeps its keyboard hidden). The
- * letters, digits and '.' the game takes, Delete and OK, sent as key presses (SDL's, as a keyboard's).
- * Touch only: a gamepad keeps the game's own name entry (up / down change the letter).
+ * On-screen keyboard for the high score name, for when the system one won't show (some handhelds
+ * report their controls as a physical keyboard, and Android then keeps its keyboard hidden).
+ * Keys go to SDL as key presses. Touch only; with a gamepad the game's own name entry works.
  */
 final class NameKeyboard extends FrameLayout {
 	private static final String[] ROWS = {"1234567890", "QWERTYUIOP", "ASDFGHJKL.", "ZXCVBNM"};
@@ -97,7 +96,7 @@ final class NameKeyboard extends FrameLayout {
 		return t;
 	}
 
-	/** Shown at the top of the screen when the name is in its lower half, else at the bottom */
+	/** At the top when the name is in the lower half of the screen, else at the bottom */
 	void place(float nameY) {
 		removeAllViews();
 		addView(panel, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,

@@ -12,14 +12,18 @@ void plat_audio_unlock(void) {}
 void *plat_load_file(const char *name, long *size) {
 	char p[512]; FILE *f; void *b; snprintf(p, sizeof p, "%s/%s", dir, name);
 	f = fopen(p, "rb"); if (!f) return NULL; fseek(f, 0, SEEK_END); *size = ftell(f); fseek(f, 0, SEEK_SET);
-	b = malloc(*size); fread(b, 1, *size, f); fclose(f); return b; }
+	b = *size > 0 ? malloc(*size) : NULL;
+	if (b && fread(b, 1, *size, f) != (size_t)*size) { free(b); b = NULL; }
+	fclose(f); return b; }
 int main(int argc, char **argv) {
-	HMDIDRIVER mdi; HDIGDRIVER dig; long n, wn; void *wvl; FILE *o; int i, secs = atoi(argv[3]);
-	dir = argv[1];
+	HMDIDRIVER mdi; HDIGDRIVER dig; long n, wn; void *wvl; FILE *o; int i, secs;
+	if (argc < 5) { fprintf(stderr, "usage: xmi2wav GAMEFOLDER out.wav SECONDS FILE.XMI...\n"); return 1; }
+	dir = argv[1]; secs = atoi(argv[3]);
 	AIL_startup(); AIL_install_MDI_INI(&mdi); AIL_install_DIG_INI(&dig);
 	wvl = plat_load_file("SFX/ZOOP.WVL", &wn);
 	AIL_create_wave_synthesizer(dig, mdi, wvl, 8);
 	o = fopen(argv[2], "wb");
+	if (!o) { perror(argv[2]); return 1; }
 	{ unsigned char h[44] = {'R','I','F','F',0,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,2,0, 0x44,0xac,0,0, 0x10,0xb1,2,0, 4,0,16,0,'d','a','t','a'}; fwrite(h, 1, 44, o); }
 	long tot = 0; double peak = 0, sum = 0;
 	for (i = 4; i < argc; i++) {

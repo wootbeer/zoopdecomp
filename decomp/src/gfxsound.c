@@ -82,11 +82,10 @@ BOOL PCXImageLoad(PCXIMAGE *p, char *name, UBYTE *buf)
 }
 
 // 0x1026c PCXIMAGE::ReadImage. Expanded in Load; this copy is never called.
-// The original has ReadLine expanded here. 10.0a with -oxat does not expand
-// non-inline functions (pcx.cpp may have been built with -oe=N, which gives
-// exactly this code), so the expansion is written out by hand: ifp, lp and
-// lfp stand for the copies of the arguments that the expansion makes, and
-// give the stack slots the original has.
+// ReadLine is written out by hand: the exe has it inlined here (pcx.cpp may
+// have been built with -oe=N), 10.0a with -oxat doesn't inline it. ifp, lp
+// and lfp are the argument copies the inlining makes; they give the
+// original's stack slots.
 void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
 {
     FILE *ifp = fp;
@@ -186,9 +185,8 @@ void GFXRead(GFX *g, void *buf, DWORD size)
 // Nothing is checked after the fopen; the tag searches' results are ignored.
 BOOL GFXLoad(GFX *g, char *name)
 {
-    // The nested blocks below only place the declarations: with them
-    // WATCOM 10.0 gives the locals the stack slots the original has
-    // (slots follow the order the compiler first meets the variables).
+    // The nested blocks below only place declarations, to give the locals
+    // the original's stack slots (10.0 assigns them in the order it meets them).
     DWORD numobjs;
     UWORD frame;
 

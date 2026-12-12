@@ -31,14 +31,13 @@ import io.github.wootbeer.zoop.DataImporter.CopyJob;
 import io.github.wootbeer.zoop.DataImporter.Source;
 
 /**
- * The Descore asset picker (from Descent GX), for Zoop. The game files aren't in the APK, so the
- * player picks the folder of their own copy of Zoop through the Storage Access Framework -- or
- * types a path on devices with no folder picker (Android TV) -- and it is copied into the app's
- * files folder, where the game looks. Finishes with RESULT_OK once the files are in place.
- * The buttons can be reached with a gamepad's d-pad (handhelds such as the Retroid Pocket).
+ * The game files aren't in the APK: the player picks the folder of their own copy of Zoop (or
+ * types a path where there is no folder picker) and it is copied into the app's files folder.
+ * Finishes with RESULT_OK once the files are in place.
  */
 public class ImportActivity extends Activity {
 	private static final int REQUEST_CODE_OPEN_DATA_FOLDER = 4242;
+	private static final int REQUEST_READ_STORAGE = 4244;
 
 	private TextView progressText;
 	private ProgressBar progressBar;
@@ -49,7 +48,7 @@ public class ImportActivity extends Activity {
 		return d != null ? d : c.getFilesDir();
 	}
 
-	/** True if the game files are there (GFX/ZOOP.OUT, in any letter case), as the game checks. */
+	/** GFX/ZOOP.OUT in any letter case, as the game checks */
 	static boolean haveGameFiles(Context c) {
 		File d = dataDir(c);
 		return isGameDir(d) || isGameDir(new File(d, "Zoop95"));
@@ -73,19 +72,24 @@ public class ImportActivity extends Activity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
-		setImmersive();
+		Ui.immersive(getWindow());
 		showDataPicker(null);
 	}
 
-	// --- Picker screen -----------------------------------------------------------------------
+	// --- Picker screen ---
 
-	private void showDataPicker(String errorMessage) {
+	private LinearLayout screen(float padDp) {
 		LinearLayout layout = new LinearLayout(this);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		layout.setGravity(Gravity.CENTER);
 		layout.setBackgroundColor(Color.BLACK);
-		int pad = (int) dpToPx(24);
+		int pad = (int) dpToPx(padDp);
 		layout.setPadding(pad, pad, pad, pad);
+		return layout;
+	}
+
+	private void showDataPicker(String errorMessage) {
+		LinearLayout layout = screen(24);
 
 		TextView title = new TextView(this);
 		title.setText("Zoop game files");
@@ -122,8 +126,7 @@ public class ImportActivity extends Activity {
 		});
 		layout.addView(chooseButton);
 
-		// Always offer the typed-path route too, in case the device's picker is missing or broken
-		// in a way we can't detect (e.g. it opens but only shows an error).
+		// Always offered: some pickers are broken in ways that can't be detected
 		Button typeButton = new Button(this);
 		typeButton.setText("Type Folder Path");
 		typeButton.setOnClickListener(new View.OnClickListener() {
@@ -139,12 +142,7 @@ public class ImportActivity extends Activity {
 	}
 
 	private void showCopyingProgress() {
-		LinearLayout layout = new LinearLayout(this);
-		layout.setOrientation(LinearLayout.VERTICAL);
-		layout.setGravity(Gravity.CENTER);
-		layout.setBackgroundColor(Color.BLACK);
-		int pad = (int) dpToPx(48);
-		layout.setPadding(pad, pad, pad, pad);
+		LinearLayout layout = screen(48);
 
 		progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
 		progressBar.setMax(1000);
@@ -184,7 +182,6 @@ public class ImportActivity extends Activity {
 			Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
 			startActivityForResult(intent, REQUEST_CODE_OPEN_DATA_FOLDER);
 		} catch (ActivityNotFoundException e) {
-			// No system folder picker (e.g. Android TV): let the user type the folder instead.
 			showTypedFolderDialog();
 		}
 	}
@@ -194,19 +191,22 @@ public class ImportActivity extends Activity {
 		super.onActivityResult(requestCode, resultCode, data);
 		if (requestCode == REQUEST_CODE_OPEN_DATA_FOLDER) {
 			if (resultCode != RESULT_OK || data == null || data.getData() == null) {
-				// User cancelled -- leave the picker screen showing so they can try again.
+				return;     // cancelled: stay on the picker screen
+			}
+			Source root;
+			try {
+				root = Source.fromTree(data.getData());
+			} catch (RuntimeException e) {
+				showDataPicker("Couldn't open that folder. Please pick another one.");
 				return;
 			}
-			importInBackground(Source.fromTree(data.getData()));
+			importInBackground(root);
 		}
 	}
 
-	// --- Fallback for devices without a system folder picker (Android TV) -------------------
+	// --- Typed path, for devices without a folder picker (Android TV) ---
 
-	/**
-	 * Asks for a folder path to import from. Needs "All files access" for most locations; the
-	 * app's own external folder (where adb push can put files) needs no permission.
-	 */
+	/** Most folders need "All files access"; the app's own folder needs no permission */
 	private void showTypedFolderDialog() {
 		final File appDir = getExternalFilesDir(null);
 		final EditText input = new EditText(this);
@@ -230,7 +230,7 @@ public class ImportActivity extends Activity {
 		b.setNegativeButton("Cancel", null);
 		final AlertDialog dialog = b.create();
 		dialog.show();
-		// Set the listeners after show() so the dialog stays open when the import can't proceed.
+		// Listeners set after show() so the dialog can stay open on an error
 		dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
@@ -270,23 +270,21 @@ public class ImportActivity extends Activity {
 				startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
 						Uri.parse("package:" + getPackageName())));
 				return;
-			} catch (RuntimeException e) {
-				// fall through to the general list
+			} catch (RuntimeException ignored) {
 			}
 			try {
 				startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
 				return;
-			} catch (RuntimeException e) {
-				// fall through
+			} catch (RuntimeException ignored) {
 			}
 			Toast.makeText(this, "Can't open the settings screen. Grant access with: adb shell appops set --uid "
 					+ getPackageName() + " MANAGE_EXTERNAL_STORAGE allow", Toast.LENGTH_LONG).show();
 		} else if (Build.VERSION.SDK_INT >= 23) {
-			requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 4244);
+			requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, REQUEST_READ_STORAGE);
 		}
 	}
 
-	// --- Import --------------------------------------------------------------------------------
+	// --- Import ---
 
 	private void importInBackground(final Source root) {
 		showCopyingProgress();
@@ -303,6 +301,7 @@ public class ImportActivity extends Activity {
 				runOnUiThread(new Runnable() {
 					@Override
 					public void run() {
+						if (isFinishing() || isDestroyed()) return;
 						if (result != null) {
 							showDataPicker(result);
 						} else if (!haveGameFiles(ImportActivity.this)) {
@@ -310,7 +309,7 @@ public class ImportActivity extends Activity {
 						} else {
 							setResult(RESULT_OK);
 							if (getCallingActivity() == null) {
-								// opened from the "Change game files" shortcut: go on to the game
+								// Opened from the "Change game files" shortcut
 								startActivity(new Intent(ImportActivity.this, ZoopActivity.class));
 							}
 							finish();
@@ -321,7 +320,7 @@ public class ImportActivity extends Activity {
 		}).start();
 	}
 
-	/** The folder holding GFX/ZOOP.OUT: the picked one, or one up to two levels inside it. */
+	/** The folder holding GFX/ZOOP.OUT: the picked one, or one up to two levels inside it */
 	private Source findGameRoot(Source dir, int depth) {
 		List<Source> children = DataImporter.listChildren(this, dir);
 		Source gfx = DataImporter.findChild(children, "GFX", true);
@@ -339,7 +338,7 @@ public class ImportActivity extends Activity {
 		return null;
 	}
 
-	/** Runs on a background thread. Returns null on success, or a user-facing error message. */
+	/** Runs on a background thread. Returns null on success, else an error message. */
 	private String doImport(Source root) {
 		setProgress("Looking for the game files...", 0, 0);
 		Source game = findGameRoot(root, 0);
@@ -360,16 +359,5 @@ public class ImportActivity extends Activity {
 	private float dpToPx(float dp) {
 		DisplayMetrics metrics = getResources().getDisplayMetrics();
 		return dp * ((float) metrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT);
-	}
-
-	/** Enables immersive mode, hiding navigation controls */
-	private void setImmersive() {
-		getWindow().getDecorView().setSystemUiVisibility(
-				View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-						| View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-						| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-						| View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-						| View.SYSTEM_UI_FLAG_FULLSCREEN
-						| View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 	}
 }

@@ -4,9 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 
-/**
- * Starts the game, or first the asset picker when the game files haven't been imported yet.
- */
+/** Starts the game, or the import screen first when the game files are missing. */
 public class LauncherActivity extends Activity {
 	private static final int REQUEST_IMPORT = 1;
 
@@ -14,7 +12,7 @@ public class LauncherActivity extends Activity {
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 		if (savedInstanceState != null) {
-			return;     // recreated while the picker is open: wait for its result
+			return;     // recreated while the import screen is open: wait for its result
 		}
 		if (ImportActivity.haveGameFiles(this)) {
 			startGame();
