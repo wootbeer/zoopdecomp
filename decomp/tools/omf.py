@@ -3,6 +3,9 @@
 OMF(path).code   bytes of the _TEXT segment
           .relocs set of offsets in _TEXT covered by a fixup (4 bytes each)
           .funcs  {name: offset} public and local symbols in _TEXT
+
+COMDAT code (out-of-line copies of C++ inline functions) is appended to .code
+after _TEXT, each 16-byte aligned as the linker places it, and named in .funcs.
 """
 import struct
 
@@ -15,6 +18,7 @@ class OMF:
         self.funcs = {}
         text = None
         last = None   # (segindex, offset) of last LEDATA
+        comdats = []  # (name, data, reloc offsets)
         p = 0
         while p < len(d):
             typ = d[p]; ln = struct.unpack_from('<H', d, p + 1)[0]
@@ -60,6 +64,19 @@ class OMF:
                 last = (seg, off)
                 if seg == text:
                     self.code[off:off + len(data)] = data
+            elif typ in (0xc2, 0xc3):
+                flags = body[q]; attr = body[q + 1]; q += 3
+                q += 4 if typ == 0xc3 else 2
+                idx()                       # type index
+                if attr & 0x0f == 0:        # explicit allocation: public base
+                    grp = idx(); seg = idx()
+                    if seg == 0: q += 2
+                name = self.lnames[idx()]
+                if flags & 1:               # continuation of the previous one
+                    comdats[-1][1].extend(body[q:])
+                else:
+                    comdats.append((name, bytearray(body[q:]), set()))
+                last = ('comdat', len(comdats[-1][1]) - len(body[q:]))
             elif typ in (0x9c, 0x9d):
                 while q < len(body):
                     b = body[q]
@@ -78,6 +95,17 @@ class OMF:
                         q += 4 if typ == 0x9d else 2
                     if last and last[0] == text:
                         self.relocs.add(last[1] + loc)
+                    elif last and last[0] == 'comdat':
+                        comdats[-1][2].add(last[1] + loc)
+        self.text_end = len(self.code)
+        self.ends = {}
+        for name, data, rel in comdats:
+            off = (len(self.code) + 15) & ~15
+            self.code.extend(bytes(off - len(self.code)))
+            self.funcs[name] = off
+            self.code.extend(data)
+            self.ends[name] = len(self.code)
+            self.relocs.update(off + r for r in rel)
 
     def ranges(self):
         """function name -> (start, end) using the next symbol as the end"""
@@ -85,5 +113,7 @@ class OMF:
         out = {}
         for i, (n, o) in enumerate(items):
             e = items[i + 1][1] if i + 1 < len(items) else len(self.code)
+            if o < self.text_end: e = min(e, self.text_end)
+            e = self.ends.get(n, e)
             out[n] = (o, e)
         return out

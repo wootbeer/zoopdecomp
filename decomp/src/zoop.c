@@ -82,8 +82,19 @@ void WaitTimer(void)
 // Game play timing functions
 //===========================================================================
 
-// "inline UDWORD HZClock()" in ZOOP.OLD
-#define HZClock()   (TimerCount)
+// Inline functions the original also emitted out of line: the exe has unused
+// copies of RandLine, RandQuad and HZClock after main (COMDATs, which wlink
+// puts after the module's code). In C they are static.
+#if defined(__cplusplus)
+#define XINLINE inline
+#else
+#define XINLINE static INLINE
+#endif
+
+XINLINE UDWORD HZClock()
+{
+    return( TimerCount );
+}
 
 //---------------------------------------------------------------------------
 
@@ -336,7 +347,10 @@ void MorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 
 // 0x113dc
 // Special morph palette that updates graphics while morphing - temporary.
-// Watcom 10 inlined GRAPHICUpdate (with NET_Update and BACKRefresh) here.
+// The original has GRAPHICUpdate (with NET_Update and BACKRefresh) expanded
+// inline here, though they are ordinary functions called everywhere else; it
+// came from calling GRAPHICUpdate before its definition. 10.0a with -oxat does
+// not expand it, so the bodies are written out.
 void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 {
     UWORD p=0;
@@ -345,7 +359,35 @@ void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
     // BUG: p is not reset per pass; harmless because PalDac only uses its low byte and a pass is 256 colours
     while(!done) {
         done=TRUE;
-        GRAPHICUpdate();
+        {   // GRAPHICUpdate()
+            if(SkipWait) SkipWait=FALSE;
+            else WaitTimer();
+            FrameTime=TimerCount;
+
+            if( NET_Installed && ( GameMode == MULTI ) ) {  // NET_Update()
+                NET_Player_Score = GScore;
+                NETUserCycle();
+                }
+
+            MAPRefresh();
+            SPRITEPrepare();
+            {   // BACKRefresh()
+                TUPDATE *m;
+                UWORD j;
+
+                m=&MAPUpdate[0];
+                for(j=0;j<MAPSIZE;j++) {
+                    if(m->phase!=0) {
+                        m->update1=TRUE;
+                        m->update2=TRUE;
+                        BUFBlitTile32x32(m->buftop2,m->buftop1,16);
+                        m->phase--;
+                        }
+                    m++;
+                    }
+            }
+            SPRITEUpdate();
+        }
         for(UWORD i=0;i<768;i+=3) {
             if((i>=st*3) && (i<=en*3)) {
                 for(UWORD sp=0;sp<speed;sp++) {
@@ -418,7 +460,7 @@ void MAPUpdateSetup(void)
     DWORD TopTile,BotTile;
     DWORD x,y;
     WORD tile;
-    UWORD k,i,j;
+    UWORD k,i;
 
     for(k=0;k<5;k++) bankstart[k]=0;
     for(k=0;k<480;k++) Yoffset[k]=k*640;
@@ -426,6 +468,7 @@ void MAPUpdateSetup(void)
 
     tile=0; x=0; y=0;
     for(i=0;i<MAPHEIGHT;i++) {
+        UWORD j;
         x=0;
         for(j=0;j<MAPWIDTH;j++) {
             m=&MAPUpdate[tile];
@@ -660,6 +703,8 @@ void SpriteLine(SPRITE *s)
 
 // 0x11d08
 // Prepare the sprites and map details for printing sprites
+// The tile tests are written (UWORD)(sx & 0x000f): with "(sx & 0x000f) != 0"
+// 10.0a computes the AND into a register instead of "test bl, 0xf".
 void SPRITEPrepare(void)
 {
     TUPDATE *m;
@@ -759,15 +804,15 @@ void SPRITEPrepare(void)
                 (m+1)->phase=2;
                 (m+MAPWIDTH)->phase=2;
                 (m+MAPWIDTH+1)->phase=2;
-                if((sx & 0x000f) !=0) {
+                if((UWORD)(sx & 0x000f)) {
                     (m+2)->phase=2;
                     (m+MAPWIDTH+2)->phase=2;
                     }
 
-                if((sy & 0x000f) !=0) {
+                if((UWORD)(sy & 0x000f)) {
                     (m+MAPWIDTH+MAPWIDTH)->phase=2;
                     (m+MAPWIDTH+MAPWIDTH+1)->phase=2;
-                    if((sx & 0x000f) !=0) {
+                    if((UWORD)(sx & 0x000f)) {
                         (m+MAPWIDTH+MAPWIDTH+2)->phase=2;
                         }
                     }
@@ -782,14 +827,14 @@ void SPRITEPrepare(void)
                 if((m+MAPWIDTH)->phase==0) (m+MAPWIDTH)->phase=1;
                 if((m+MAPWIDTH+1)->phase==0) (m+MAPWIDTH+1)->phase=1;
 
-                if((sx & 0x000f) !=0) {
+                if((UWORD)(sx & 0x000f)) {
                     if((m+2)->phase==0) (m+2)->phase=1;
                     if((m+MAPWIDTH+2)->phase==0) (m+MAPWIDTH+2)->phase=1;
                     }
-                if((sy & 0x000f) !=0) {
+                if((UWORD)(sy & 0x000f)) {
                     if((m+MAPWIDTH+MAPWIDTH)->phase==0) (m+MAPWIDTH+MAPWIDTH)->phase=1;
                     if((m+MAPWIDTH+MAPWIDTH+1)->phase==0) (m+MAPWIDTH+MAPWIDTH+1)->phase=1;
-                    if((sx & 0x000f) !=0) {
+                    if((UWORD)(sx & 0x000f)) {
                         if((m+MAPWIDTH+MAPWIDTH+2)->phase==0) (m+MAPWIDTH+MAPWIDTH+2)->phase=1;
                         }
                     }
@@ -821,14 +866,14 @@ void SPRITEPrepare(void)
             if((m+MAPWIDTH)->phase>0) AnimUpdate=TRUE;
             if((m+MAPWIDTH+1)->phase>0) AnimUpdate=TRUE;
 
-            if((sx & 0x000f) !=0) {
+            if((UWORD)(sx & 0x000f)) {
                 if((m+2)->phase>0) AnimUpdate=TRUE;
                 if((m+MAPWIDTH+2)->phase>0) AnimUpdate=TRUE;
                 }
-            if((sy & 0x000f) !=0) {
+            if((UWORD)(sy & 0x000f)) {
                 if((m+MAPWIDTH+MAPWIDTH)->phase>0) AnimUpdate=TRUE;
                 if((m+MAPWIDTH+MAPWIDTH+1)->phase>0) AnimUpdate=TRUE;
-                if((sx & 0x000f) !=0) {
+                if((UWORD)(sx & 0x000f)) {
                     if((m+MAPWIDTH+MAPWIDTH+2)->phase>0) AnimUpdate=TRUE;
                     }
                 }
@@ -837,18 +882,18 @@ void SPRITEPrepare(void)
                 s->update=TRUE;
                 m->update1=TRUE;
                 m->update2=TRUE;
-                if((sx & 0x000f) !=0) {
+                if((UWORD)(sx & 0x000f)) {
                     (m+1)->update1=TRUE;
                     (m+1)->update2=TRUE;
                     (m+2)->update1=TRUE;
                     (m+2)->update2=TRUE;
                     }
-                if((sy & 0x000f) !=0) {
+                if((UWORD)(sy & 0x000f)) {
                     (m+MAPWIDTH)->update1=TRUE;
                     (m+MAPWIDTH)->update2=TRUE;
                     (m+MAPWIDTH+MAPWIDTH)->update1=TRUE;
                     (m+MAPWIDTH+MAPWIDTH)->update2=TRUE;
-                    if((sx & 0x000f) !=0) {
+                    if((UWORD)(sx & 0x000f)) {
                         (m+MAPWIDTH+1)->update1=TRUE;
                         (m+MAPWIDTH+1)->update2=TRUE;
                         (m+MAPWIDTH+2)->update1=TRUE;
@@ -1092,9 +1137,9 @@ void GRAPHICUpdateNotVisible(void)
 }
 
 //---------------------------------------------------------------------------
-// Score functions. Watcom 10 inlined all of these (PadLeadingZeros also into
-// ScoreSetup at 0x18e4e); none has code of its own in the shipped game.
-// ZOOP.OLD defines them later in the module, after the setup functions.
+// Score functions: PANELUpdate has ScoreTrack, KillsTrack and LevelsTrack
+// (with PadLeadingZeros) expanded inline. Their own copies, never called,
+// come after the setup functions, as in ZOOP.OLD.
 //---------------------------------------------------------------------------
 
 
@@ -1109,12 +1154,171 @@ void GRAPHICUpdateNotVisible(void)
 
 //---------------------------------------------------------------------------
 
-// 0x128f0 (ScoreTrack, KillsTrack and LevelsTrack inlined)
+// 0x128f0
+// The original has ScoreTrack, KillsTrack (with PadLeadingZeros) and
+// LevelsTrack expanded inline here, while their own copies further on are
+// never called: the compiler expanded calls that came before the callee's
+// definition. 10.0a with -oxat does not do that, so the bodies are written
+// out here (a return in them becomes a jump to the end of their block).
 void PANELUpdate(void)
 {
-    ScoreTrack();
-    KillsTrack();
-    LevelsTrack();
+    {   // ScoreTrack()
+        WORD i;
+        BOOL spin;
+        BYTE tmp[20];
+        UWORD dp;
+        BOOL RollOn;
+
+        for (i = 0; i < 7; i++) {
+            if (GSprite[Score[i]].animtog == TRUE) goto score_done;
+        }
+
+        spin = FALSE;
+        for (i = 0; i < 7; i++) {
+            if (GSprite[Score[i]].anim == 1) {
+                GSprite[Score[i]].id = Digit[i] + DIGIT0;
+                SPRITENewAnim(Score[i], 2, 0);
+                spin = TRUE;
+            }
+        }
+        if (spin == TRUE) goto score_done;
+
+        if (GBScore == 0 || GPlayerMode == RUNTO) goto score_done;
+
+        GScore += GBScore;
+        GBScore = 0;
+
+        itoa(GScore, tmp, 10);
+        i = 7 - strlen(tmp);
+
+        dp = 0;
+        RollOn = FALSE;
+
+        while (i < 7) {
+            Digit[i] = tmp[dp++] - 48;
+            if (Digit[i] != ODigit[i] || RollOn == TRUE) {
+                GSprite[Score[i]].id = ODigit[i] + DIGIT0;
+                SPRITENewAnim(Score[i], 1, 0);
+                ODigit[i] = Digit[i];
+                RollOn = TRUE;
+            }
+            i++;
+        }
+        SPRITENewAnim(Score[5], 1, 0);
+        SPRITENewAnim(Score[6], 1, 0);
+    }
+score_done:
+    {   // KillsTrack()
+        WORD i;
+        BOOL spin;
+        BYTE tmp[20];
+        UWORD dp;
+        BOOL RollOn;
+
+        for (i = 0; i < 4; i++) {
+            if (GSprite[SKill[i]].animtog == TRUE) goto kills_done;
+        }
+
+        spin = FALSE;
+        for (i = 0; i < 4; i++) {
+            if (GSprite[SKill[i]].anim == 1) {
+                GSprite[SKill[i]].id = KDigit[i] + DIGIT0;
+                SPRITENewAnim(SKill[i], 2, 0);
+                spin = TRUE;
+            }
+        }
+        if (spin == TRUE) goto kills_done;
+
+        if (GBKills == 0 || GPlayerMode == RUNTO) goto kills_done;
+
+        GBKills = 0;
+
+        if (Kills < 0) Kills = 0;
+        itoa(Kills, tmp, 10); //Kills counting down
+
+        {   // PadLeadingZeros(tmp, 4)
+            BYTE *s = tmp;
+            UWORD l = 4;
+            UWORD pos, len;
+            BYTE tmpa[32];
+            BYTE *p;
+
+            strcpy(tmpa, "0000000000");
+            strcat(tmpa, s);
+
+            len = strlen(tmpa);
+            pos = len - l;
+
+            {
+                BYTE tmpb[32];
+
+                p = &tmpb[0];
+                while (pos != len) {
+                    *(p++) = tmpa[pos];
+                    pos++;
+                }
+                // BUG: as in PadLeadingZeros
+                tmpb[pos] = 0;
+                strcpy(s, tmpb);
+            }
+        }
+        i = 0;
+
+        dp = 0;
+        RollOn = FALSE;
+
+        while (i < 4) {
+            KDigit[i] = tmp[dp++] - 48;
+            if ((KDigit[i] != KODigit[i]) || RollOn == TRUE) {
+                GSprite[SKill[i]].id = KODigit[i] + DIGIT0;
+                SPRITENewAnim(SKill[i], 1, 0);
+                KODigit[i] = KDigit[i];
+                RollOn = TRUE;
+            }
+            i++;
+        }
+    }
+kills_done:
+    {   // LevelsTrack()
+        WORD i, j;
+        BOOL spin;
+        BYTE tmp[20];
+        UWORD dp;
+
+        for (i = 0; i < 2; i++) {
+            if (GSprite[SLevel[i]].animtog == TRUE) goto levels_done;
+        }
+
+        spin = FALSE;
+        for (i = 0; i < 2; i++) {
+            if (GSprite[SLevel[i]].anim == 1) {
+                GSprite[SLevel[i]].id = LDigit[i] + DIGIT0;
+                SPRITENewAnim(SLevel[i], 2, 0);
+                spin = TRUE;
+            }
+        }
+        if (spin == TRUE) goto levels_done;
+
+        if (Level == OldLevel) goto levels_done;
+        OldLevel = Level;
+
+        itoa(Level, tmp, 10);
+        j = 2 - strlen(tmp);
+
+        dp = 0;
+
+        while (j < 2) {
+            LDigit[j] = tmp[dp++] - 48;
+            if (LDigit[j] != LODigit[j]) {
+                GSprite[SLevel[j]].id = LODigit[j] + DIGIT0;
+                SPRITENewAnim(SLevel[j], 1, 0);
+                LODigit[j] = LDigit[j];
+            }
+            j++;
+        }
+    }
+levels_done:
+    ;
 }
 
 // Fixed font update (same as sprite but leaves imprint of image)
@@ -1582,8 +1786,8 @@ void FindNumBombs()
 // where the new enemy will appear
 //===========================================================================
 
-// inline in the original (no copy in the exe)
-static INLINE DWORD RandQuad()
+// inline (the exe also has an unused out-of-line copy after main)
+XINLINE DWORD RandQuad()
 {
   	DWORD q = rand() & 63;
 
@@ -1598,8 +1802,8 @@ static INLINE DWORD RandQuad()
 
 //---------------------------------------------------------------------------
 
-// inline in the original (no copy in the exe)
-static INLINE DWORD RandLine()
+// inline (the exe also has an unused out-of-line copy after main)
+XINLINE DWORD RandLine()
 {
   return( rand() & 3 );
 }
@@ -1611,6 +1815,13 @@ BOOL SelectLine( UWORD *q, UWORD *l )
 {
 	DWORD i;
 	UWORD rquad,rline,minl,quadline,rsl,minw,qd,cposs;
+
+	// Not calls: these name the inline functions, so wpp emits their
+	// out-of-line copies (COMDATs) here, as in the exe. Emitting them also
+	// flushes the code generator's peephole queue, which stops later
+	// functions sharing the epilogues of earlier ones (CheckPause, ExplodeBomb3,
+	// KillsTrack, LevelsTrack, Zoop).
+	(void)RandQuad; (void)RandLine; (void)HZClock;
 
 	// Select random quad & line
 	rquad = RandQuad();
@@ -1739,10 +1950,11 @@ void CreateEnemy()
     	rcolor=GLine[quadline-1].backcolor;
 
   	FindNumBombs();
+  	// (UBYTE)(WhichBombs & n) gives the original's "test byte ptr [WhichBombs], n"
   	if(((rand() & 63) < 4) && (NumBombs<LevelBombs) && (LastBombQuad!=rquad)) {
-    	if(((rand() & 63) < 22) && ((WhichBombs & 1) !=0)) rcolor=BOMB1;
-    	else if(((rand() & 63) < 44) && ((WhichBombs & 2) !=0)) rcolor=BOMB2;
-      	else if((WhichBombs & 4) !=0) rcolor=BOMB3;
+    	if(((rand() & 63) < 22) && ((UBYTE)(WhichBombs & 1))) rcolor=BOMB1;
+    	else if(((rand() & 63) < 44) && ((UBYTE)(WhichBombs & 2))) rcolor=BOMB2;
+      	else if((UBYTE)(WhichBombs & 4)) rcolor=BOMB3;
     	LastBombQuad=rquad;
     	}
 
@@ -2364,7 +2576,6 @@ void Event_Pause()
   	UWORD p[10],i;
 	SPRITE *s;
 	BOOL DoFly;
-	UWORD j;    // own counter for the walk loop below (not i): matches the register use
 
 	if( ! EVENT_Pause ) return;
 	if( GPlayerMode != INMIDDLE ) return;
@@ -2377,7 +2588,8 @@ void Event_Pause()
 
 	FireEnableStatus=FALSE;
 
-	for( j=0; j<16 && WalkLine != -1; j++ ) {
+	for( i=0; i<16; i++ ) {
+		if( WalkLine == -1 ) break;
       GControlPlayer();
    	MonitorWalking();
 		PANELUpdate();
@@ -2504,19 +2716,20 @@ static INLINE BOOL BoxCol( DWORD b1xl, DWORD b1yl, DWORD b1xh, DWORD b1yh, DWORD
 void ExplodeBomb1(WORD sx,WORD sy)
 {
   	SPRITE *s,*e;
-  	BOOL EXP;
-  	UWORD i;
-  	WORD ex,ey,exx,eyy;
-	DWORD b1yl, b1xl, b1yh, b1xh;
-
-  	s=&GSprite[0];  // unused (as in ZOOP.OLD); the dead store still steers Watcom's register choice
+  	s=&GSprite[0];  // unused (as in ZOOP.OLD)
   	e=&GSprite[1];
+  	BOOL EXP;
+
+  	WORD ex,ey,exx,eyy;
+
+	DWORD b1yl, b1xl, b1yh, b1xh;
 
 	b1yl = sy - 20; b1yh = b1yl + 70;
 	b1xl = sx - 20; b1xh = b1xl + 70;
 
-  	for(i=1;i<NUMSPRITES;i++) {
+  	for(UWORD i=1;i<NUMSPRITES;i++) {
      	if((e->active == TRUE) && (e->fly == FALSE) && ( ( e->id < EXPLODE ) || ( e->id == BONUSB ) ) ) {
+      	EXP=FALSE;
       	ex=e->x; ey=e->y; exx=e->x+32; eyy=e->y+32;
 
 			EXP = BoxCol( b1xl, b1yl, b1xh, b1yh, ex, ey, exx, eyy );
@@ -3465,8 +3678,10 @@ void DoBlowUpBonus()
   	GMorphPal(128,192,8,(UBYTE *) WPalette);  //Strobe while flash
   	GMorphPal(0,255,8,(UBYTE *) BackPcx.palette);
 
-  	do r1=rand() & 0xff; while (r1==0);
-  	do r2=rand() & 16; while (r2==0);
+  	r1=rand() & 0xff;
+  	while (r1==0) r1=rand() & 0xff;
+  	r2=rand() & 16;
+  	while (r2==0) r2=rand() & 16;
 
   	NSel=1;
   	while(NSel!=0) {
@@ -3734,8 +3949,6 @@ UWORD GPlayerCollision(void)
     UWORD cl;
     WORD HitSpr;
     SPRITE *pl = &GSprite[0], *hit;
-    UWORD PID, rquad, tid, q;
-    SPRITE *Bon;
 
     DoBeam = TRUE;
 
@@ -3780,11 +3993,11 @@ UWORD GPlayerCollision(void)
     }
 
     if (cl != 0) {
-        PID = pl->id;
+        UWORD PID = pl->id;
 
         if (PID >= PCOLOR1 && PID <= PCOLOR4) PID -= PCOLOR1;
         if (GSprite[cl].id != PID || pl->id == BOMB1 || pl->id == BOMB2 || pl->id == BOMB3) {
-            rquad = GSprite[cl].quad;
+            UWORD rquad = GSprite[cl].quad;
 
 //--New code: Also added pl->id != BOMB1 because BOMB1 now kills hit icon 11/9 jj----------------
             if (GSprite[cl].id <= COLOR4 && GSprite[cl].id != PID && pl->id != BOMB2 && pl->id != BOMB1) {
@@ -3812,7 +4025,7 @@ UWORD GPlayerCollision(void)
             // The shipped game only handles the hit sprite once it has
             // stopped lagging; ZOOP.OLD did the bomb checks regardless.
             if (GSprite[cl].clag == 0) { // Swap colors with sprite hit
-                tid = GSprite[cl].id;
+                UWORD tid = GSprite[cl].id;
                 GSprite[cl].id = PID;
                 pl->id = tid;
                 if (tid < BOMB1) pl->id += PCOLOR1;
@@ -3866,7 +4079,8 @@ UWORD GPlayerCollision(void)
             Kills--;
             GBKills++;
             TotalKills++;
-            q = GSprite[cl].quad;
+            UWORD q = GSprite[cl].quad;
+            SPRITE *Bon;
             //Check accumulated line for single color clearence
             Bon = &GSprite[cl];
             if (((q == 0 || q == 2) && Accum == 5) || ((q == 1 || q == 3) && Accum == 8)) {
@@ -3897,75 +4111,72 @@ UWORD GPlayerCollision(void)
 // 0x17b58
 void JoystickResponse(UWORD *d, BOOL *f)
 {
-    DWORD jx;
+    DWORD jx, jy;
 
-    {
-        DWORD jy;   // in a block: gives the original's register choice
+    jx = jy = 0;
 
-        jx = jy = 0;
+    if (Joy.JOY1x < (JoyNormalx - (JoyNormalx / 4))) jx = -1;
+    if (Joy.JOY1x > (JoyNormalx + (JoyNormalx / 4))) jx = 1;
+    if (Joy.JOY1y < (JoyNormaly - (JoyNormaly / 4))) jy = -1;
+    if (Joy.JOY1y > (JoyNormaly + (JoyNormaly / 4))) jy = 1;
 
-        if (Joy.JOY1x < (JoyNormalx - (JoyNormalx / 4))) jx = -1;
-        if (Joy.JOY1x > (JoyNormalx + (JoyNormalx / 4))) jx = 1;
-        if (Joy.JOY1y < (JoyNormaly - (JoyNormaly / 4))) jy = -1;
-        if (Joy.JOY1y > (JoyNormaly + (JoyNormaly / 4))) jy = 1;
+    if ((UWORD)(Joy.JOYd1 & JOYafire)) *f = TRUE;
+    else *f = FALSE;
 
-        if ((Joy.JOYd1 & JOYafire) == JOYafire) *f = TRUE;
-        else *f = FALSE;
-
-        //Continual direction check
-        if (jx == 1 && JoyLastMov == PLAYERRIGHT) {
-            *d = PLAYERRIGHT;
-            return;
-        }
-
-        if (jx == -1 && JoyLastMov == PLAYERLEFT) {
-            *d = PLAYERLEFT;
-            return;
-        }
-
-        if (jy == 1 && JoyLastMov == PLAYERDOWN) {
-            *d = PLAYERDOWN;
-            return;
-        }
-
-        if (jy == -1 && JoyLastMov == PLAYERUP) {
-            *d = PLAYERUP;
-            return;
-        }
-
-        //Diagonal check
-        if (jx != 0 && jy != 0) {
-            switch (JoyLastMov) {
-                case PLAYERUP:
-                    if (jx == -1) *d = PLAYERLEFT;
-                    if (jx == 1) *d = PLAYERRIGHT;
-                    break;
-                case PLAYERDOWN:
-                    if (jx == -1) *d = PLAYERLEFT;
-                    if (jx == 1) *d = PLAYERRIGHT;
-                    break;
-                case PLAYERLEFT:
-                    if (jy == -1) *d = PLAYERUP;
-                    if (jy == 1) *d = PLAYERDOWN;
-                    break;
-                case PLAYERRIGHT:
-                    if (jy == -1) *d = PLAYERUP;
-                    if (jy == 1) *d = PLAYERDOWN;
-                    break;
-            }
-            JoyLastMov = *d;
-            return;
-        }
-
-        //Directional movement
-        if (jx == -1) *d = PLAYERLEFT;
-        if (jx == 1) *d = PLAYERRIGHT;
-        if (jy == -1) *d = PLAYERUP;
-        if (jy == 1) *d = PLAYERDOWN;
-
-        if (*d != 0) JoyLastMov = *d;
+    //Continual direction check
+    if (jx == 1 && JoyLastMov == PLAYERRIGHT) {
+        *d = PLAYERRIGHT;
+        return;
     }
+
+    if (jx == -1 && JoyLastMov == PLAYERLEFT) {
+        *d = PLAYERLEFT;
+        return;
+    }
+
+    if (jy == 1 && JoyLastMov == PLAYERDOWN) {
+        *d = PLAYERDOWN;
+        return;
+    }
+
+    if (jy == -1 && JoyLastMov == PLAYERUP) {
+        *d = PLAYERUP;
+        return;
+    }
+
+    //Diagonal check
+    if (jx != 0 && jy != 0) {
+        switch (JoyLastMov) {
+            case PLAYERUP:
+                if (jx == -1) *d = PLAYERLEFT;
+                if (jx == 1) *d = PLAYERRIGHT;
+                break;
+            case PLAYERDOWN:
+                if (jx == -1) *d = PLAYERLEFT;
+                if (jx == 1) *d = PLAYERRIGHT;
+                break;
+            case PLAYERLEFT:
+                if (jy == -1) *d = PLAYERUP;
+                if (jy == 1) *d = PLAYERDOWN;
+                break;
+            case PLAYERRIGHT:
+                if (jy == -1) *d = PLAYERUP;
+                if (jy == 1) *d = PLAYERDOWN;
+                break;
+        }
+        JoyLastMov = *d;
+        return;
+    }
+
+    //Directional movement
+    if (jx == -1) *d = PLAYERLEFT;
+    if (jx == 1) *d = PLAYERRIGHT;
+    if (jy == -1) *d = PLAYERUP;
+    if (jy == 1) *d = PLAYERDOWN;
+
+    if (*d != 0) JoyLastMov = *d;
 }
+
 
 //---------------------------------------------------------------------------
 
@@ -4037,7 +4248,7 @@ void MouseResponse(UWORD *d, BOOL *f)
             }
 
             // BUG: MOUSE_BUTTON_LEFT is 0xfffd, so any button but the right one fires
-            if ((mb & MOUSE_BUTTON_LEFT) != 0) *f = TRUE;
+            if ((UWORD)(mb & MOUSE_BUTTON_LEFT)) *f = TRUE;
             else *f = FALSE;
         }
     }
@@ -4159,7 +4370,7 @@ void GControlPlayer(void)
                 }
             }
             if (Fire == TRUE && FireWait == 0) {
-                if (((pl->x & 31) != 0) || ((pl->y & 31) != 0)) return;
+                if ((WORD)(pl->x & 31) || (WORD)(pl->y & 31)) return;
                 SoundPlay(11);
                 GPlayerMode = RUNTO;
                 GStartRunx = pl->x;
@@ -4372,7 +4583,7 @@ void GControlPlayer(void)
 
     //Light Beam
 
-    if (((GSprite[0].x & 31) == 0) && ((GSprite[0].y & 31) == 0) && GPlayerMode != INMIDDLE) {
+    if (!(WORD)(GSprite[0].x & 31) && !(WORD)(GSprite[0].y & 31) && GPlayerMode != INMIDDLE) {
         if (DetailLevel == 0) {
             BeamSpr = SPRITEGetFree();
             Bm = &GSprite[BeamSpr];
@@ -5329,7 +5540,7 @@ void NextLevelSequence(void)
 		}
 
 	// Wait till player stops moving
-	while( ((GSprite[0].x & 31) != 0) || ((GSprite[0].y & 31) != 0) ) {
+	while( (WORD)(GSprite[0].x & 31) || (WORD)(GSprite[0].y & 31) ) {
 		PANELUpdate();
 		GRAPHICUpdate();
 		}
@@ -5681,9 +5892,7 @@ void LoseSequence(void)
 void WinSequence(void)
 {
 	DWORD i;
-	DWORD r, y, x, w;
 	WORD * table_lt, * table_rt;
-	WORD * buff1, * buff2, * spare;
 
 	NET_Player_Wins++;
 
@@ -5703,7 +5912,7 @@ void WinSequence(void)
 	for ( i = 0; i < 448; i ++)
 		* (table_lt + i) = 0;
 
-	for (r = 400; r > 0; r -= 8)                          // Radius of growing circle 0 -> 400
+	for (DWORD r = 400; r > 0; r -= 8)                          // Radius of growing circle 0 -> 400
 		{
 		NET_Update();
 		CreateCircleTable(320, 224, r, table_rt);          // Determine which bits of circle need plotting
@@ -5711,13 +5920,13 @@ void WinSequence(void)
 		WaitTimer();                                       // PORT: frame pacing on TimerCount
 		MAPRefresh();
 
-		buff2 = table_lt;
-		buff1 = table_rt;
+		WORD * buff2 = table_lt,
+			* buff1 = table_rt;
 
-		for (y = 0; y < 448; y ++)                         // For each line of the display
+		for (DWORD y = 0; y < 448; y ++)                         // For each line of the display
 			{
-			x=*buff2;
-			w=(*buff1) - (*buff2);
+			DWORD x=*buff2;
+			DWORD w=(*buff1) - (*buff2);
 
 			if(w>0 && w<320) THorzCopy(x,y,w);
 
@@ -5730,7 +5939,7 @@ void WinSequence(void)
 
 			}
 
-		spare = table_lt;
+		WORD * spare = table_lt;
 		table_lt = table_rt;
 		table_rt = spare;
 

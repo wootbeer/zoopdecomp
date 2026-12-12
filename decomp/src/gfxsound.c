@@ -82,16 +82,40 @@ BOOL PCXImageLoad(PCXIMAGE *p, char *name, UBYTE *buf)
 }
 
 // 0x1026c PCXIMAGE::ReadImage. Expanded in Load; this copy is never called.
+// The original has ReadLine expanded here. 10.0a with -oxat does not expand
+// non-inline functions (pcx.cpp may have been built with -oe=N, which gives
+// exactly this code), so the expansion is written out by hand: ifp, lp and
+// lfp stand for the copies of the arguments that the expansion makes, and
+// give the stack slots the original has.
 void PCXImageReadImage(PCXIMAGE *p, UBYTE *buf, FILE *fp)
 {
+    FILE *ifp = fp;
     UWORD y;
 
-    for (y = 0; y < p->height; y++) PCXImageReadLine(p, buf + y * p->width, fp);
+    for (y = 0; y < p->height; y++) {
+        // PCXImageReadLine(p, buf + y * p->width, fp)
+        UBYTE *dest = buf + y * p->width;
+        PCXIMAGE *lp = p;
+        FILE *lfp = ifp;
+        UWORD c;
+        UDWORD x;
+        DWORD count;
+
+        x = 0;
+        do {
+            c = fgetc(lfp) ^ 0xaa;
+            if ((UWORD)(c & 0xc0) == (UWORD)0xc0) {
+                count = c & 0x3f;
+                c = fgetc(lfp) ^ 0xaa;
+                while (count--) dest[x++] = c;
+            }
+            else dest[x++] = c;
+        } while (x < lp->linebytes);
+    }
 }
 
 // 0x1033c PCXIMAGE::ReadLine: RLE decode one line of linebytes bytes.
-// Expanded in ReadImage (-oe inlines calls that come before the
-// definition); this copy is never called.
+// Expanded in ReadImage and Load; this copy is never called.
 void PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp)
 {
     UDWORD x;
@@ -101,7 +125,7 @@ void PCXImageReadLine(PCXIMAGE *p, UBYTE *dest, FILE *fp)
     x = 0;
     do {
         c = fgetc(fp) ^ 0xaa;
-        if ((c & 0xc0) == 0xc0) {
+        if ((UWORD)(c & 0xc0) == (UWORD)0xc0) {
             count = c & 0x3f;
             c = fgetc(fp) ^ 0xaa;
             while (count--) dest[x++] = c;
@@ -245,7 +269,7 @@ BOOL GFXLoad(GFX *g, char *name)
         UWORD a;
 
         for (a = 0; a < numanims; a++) {
-            UWORD len;
+            DWORD len;
 
             // Name, NUL terminated, padded to an even length
             len = 0;

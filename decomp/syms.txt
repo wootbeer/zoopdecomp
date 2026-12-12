@@ -157,7 +157,10 @@
 0001aec4 WinSequence
 0001b0a0 SetupJoystick
 0001b0d8 Zoop
-0001b524 main
+0001b524 main 414
+0001b940 RandLine 9      # unused out-of-line copies of inline functions (COMDATs)
+0001b950 RandQuad 2c
+0001b980 HZClock 6
 0001b988 Run_00000000
 0001b98c Run_00000001
 0001b996 Run_00000010

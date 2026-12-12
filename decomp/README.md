@@ -75,18 +75,22 @@ Byte-identical functions with WATCOM 10.0a (`tools/build.sh src/FILE.c`):
 
 | Module      | Matching |
 |-------------|----------|
-| zoop.c      | 104 / 130 |
+| zoop.c      | 129 / 133 |
 | front.c     | 41 / 53  |
-| gfxsound.c  | 20 / 24  |
-| **total**   | **165 / 207** |
+| gfxsound.c  | 22 / 24  |
+| **total**   | **192 / 210** |
 
 What is left:
-- functions whose source was tuned against the 10.0 beta compiler before 10.0a was found (GMorphPal, JoystickResponse, ExplodeBomb3, ...): they need retuning
-- stack slot or register choice in the bigger functions
-- `main`: its body matches, but the exe also has out-of-line copies of RandLine, RandQuad and HZClock after it (80 bytes), which wpp emits only when they are non-static `inline` functions
-- Watcom merges identical function tails across functions, so a few functions differ only in a jump into a neighbour's tail
+- register choice in PANELUpdate, CreateEnemy and GControlPlayer (MonitorWalking only jumps into CreateEnemy's epilogue)
+- PCXImageLoad (stack slots) and GFXLoad in gfxsound.c, and 12 functions in front.c
 
 Notes from the matching so far:
+- With `-oxat`, 10.0a expands no ordinary function inline. Where the exe has a function's body inside another (ScoreTrack, KillsTrack and LevelsTrack in PANELUpdate,
+  GRAPHICUpdate in GMorphPal, PCXImageReadLine in PCXImageReadImage) the body is written out by hand, with a comment. The original may have been built with `-oe` for those files.
+- A bit test needs a cast on its result, `(UWORD)(x & 0x0f)`, to get the exe's `test reg, imm` instead of `and` plus a zero extension.
+- The exe has unused out-of-line copies of RandLine, RandQuad and HZClock after main. Emitting them (COMDATs) also empties the code generator's peephole queue,
+  which stops later functions from jumping into earlier functions' epilogues. `(void)RandQuad; (void)RandLine; (void)HZClock;` in SelectLine makes 10.0a emit them;
+  the original's construct is not known. `tools/omf.py` reads COMDATs and compares them as functions of their own.
 - Locals are given stack slots when their enclosing `{ }` block opens, in reverse order of first use, and then sorted by size with an unstable sort.
   So the one lever on slot order is which block a variable is declared in: many functions matched once a local moved into an inner block, as ZOOP.OLD often does (`for (UWORD i = ...)`, `{ UWORD ex = e->x, ey = e->y; ... }`).
 - Reusing a parameter as a loop counter, as the original does in SoundPlay, changes which register it lives in.
