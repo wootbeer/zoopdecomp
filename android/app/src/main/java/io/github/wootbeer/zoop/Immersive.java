@@ -38,6 +38,9 @@ final class Immersive {
 						|| (visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
 					handler.removeCallbacks(again);
 					handler.postDelayed(again, AGAIN_MS);
+				} else {
+					// Hidden again: the views laid out again to the whole screen
+					decor.requestLayout();
 				}
 			}
 		});

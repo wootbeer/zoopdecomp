@@ -38,6 +38,9 @@ public class ZoopActivity extends SDLActivity {
             attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(attrs);
         }
+        // The window is the whole screen whether the system bars are shown or not, so it is
+        // never laid out smaller while they are and left so when they go (a black band)
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         super.onCreate(savedInstanceState);
         if (mLayout == null) return;
         // The game's surface is the full screen's size from the start (as Descent GX's): the view
