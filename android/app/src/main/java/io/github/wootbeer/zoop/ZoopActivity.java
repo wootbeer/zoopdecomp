@@ -1,9 +1,9 @@
 package io.github.wootbeer.zoop;
 
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
@@ -90,10 +90,6 @@ public class ZoopActivity extends SDLActivity {
     /** The system's keyboard (SDL's text box focused), or, if it doesn't come up, Zoop's own */
     private void showKeyboard() {
         if (ownKeyboard != null) return;
-        if (hardKeyboard()) {
-            showOwnKeyboard();  // (the system's stays hidden with a physical keyboard)
-            return;
-        }
         // SDL adds its text box and asks for the keyboard at once, which the system can ignore
         // while the box isn't in the window yet: ask again once it is
         final View root = getWindow().getDecorView();
@@ -109,13 +105,29 @@ public class ZoopActivity extends SDLActivity {
                 requestSystemKeyboard();
             }
         }, 450);
-        root.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (nameOn && ownKeyboard == null && !systemKeyboardShown()) showOwnKeyboard();
-            }
-        }, 1200);
+        // Zoop's own only if the system's still isn't up a while later (never both: see watch)
+        root.removeCallbacks(fallback);
+        root.postDelayed(fallback, 2500);
+        root.removeCallbacks(watch);
+        root.postDelayed(watch, 300);
     }
+
+    private final Runnable fallback = new Runnable() {
+        @Override
+        public void run() {
+            if (nameOn && ownKeyboard == null && !systemKeyboardShown()) showOwnKeyboard();
+        }
+    };
+
+    /** While a name is asked for: if the system's keyboard comes up, Zoop's own goes */
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (!nameOn) return;
+            if (ownKeyboard != null && systemKeyboardShown()) hideOwnKeyboard();
+            getWindow().getDecorView().postDelayed(this, 300);
+        }
+    };
 
     @SuppressWarnings("deprecation")
     private void requestSystemKeyboard() {
@@ -128,22 +140,28 @@ public class ZoopActivity extends SDLActivity {
         if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_FORCED);
     }
 
+    /** The system's keyboard is up: by its insets, or by the window panned / shrunk for it */
     private boolean systemKeyboardShown() {
+        View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsets in = getWindow().getDecorView().getRootWindowInsets();
-            return in != null && in.isVisible(WindowInsets.Type.ime());
+            WindowInsets in = decor.getRootWindowInsets();
+            if (in != null && (in.isVisible(WindowInsets.Type.ime())
+                    || in.getInsets(WindowInsets.Type.ime()).bottom > 0)) return true;
         }
-        return true;    // (can't tell: trust it)
-    }
-
-    private boolean hardKeyboard() {
-        Configuration c = getResources().getConfiguration();
-        return c.keyboard == Configuration.KEYBOARD_QWERTY
-                && c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO;
+        if (mLayout != null) {
+            Rect r = new Rect();
+            mLayout.getWindowVisibleDisplayFrame(r);
+            if (decor.getHeight() > 0 && r.height() < decor.getHeight() * 0.8f) return true;
+        }
+        return false;
     }
 
     private void showOwnKeyboard() {
         if (mLayout == null || ownKeyboard != null) return;
+        // (and the system's away, should it be up after all: never both)
+        Object edit = mTextEdit;
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null && edit instanceof View) imm.hideSoftInputFromWindow(((View) edit).getWindowToken(), 0);
         ownKeyboard = new NameKeyboard(this);
         ownKeyboard.place(nameY);
         mLayout.addView(ownKeyboard, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
