@@ -308,13 +308,85 @@ void plat_key_clear(void)
 	keyq_head = keyq_tail = 0;
 }
 
-static void key_event(int code, int down)
+static void key_set(int code, int down)
 {
-	if (!code) return;
 	plat_keys[code] = (uint8_t)down;
 	if (down && (keyq_head + 1) % 64 != keyq_tail) {
 		keyq[keyq_head] = (uint8_t)code;
 		keyq_head = (keyq_head + 1) % 64;
+	}
+}
+
+/* Typing a name. The game reads the keys held down each frame, and waits
+   for a key to come up before taking the next one, but on-screen keyboards
+   send each key down and up at once, and a word at a time. So while a name
+   is asked for, each key typed is held down for TAP_US, then released for
+   TAP_US, one after the other. */
+#define TAP_US 50000
+static int text_on;
+static uint8_t taps[64];
+static int tap_head, tap_tail, tap_cur;     /* tap_cur: key held now, or 0 */
+static uint64_t tap_next;                   /* when to release it / start the next */
+
+static void tap_update(void)
+{
+	uint64_t now = plat_ticks_us();
+	if (now < tap_next) return;
+	if (tap_cur) {
+		key_set(tap_cur, 0);
+		tap_cur = 0;
+		tap_next = now + TAP_US;
+	} else if (tap_head != tap_tail) {
+		tap_cur = taps[tap_tail];
+		tap_tail = (tap_tail + 1) % 64;
+		key_set(tap_cur, 1);
+		tap_next = now + TAP_US;
+	}
+}
+
+static void key_event(int code, int down)
+{
+	if (!code) return;
+	if (text_on) {
+		if (down && (tap_head + 1) % 64 != tap_tail) {
+			taps[tap_head] = (uint8_t)code;
+			tap_head = (tap_head + 1) % 64;
+		} else if (!down && code != tap_cur) {
+			key_set(code, 0);       /* a key held from before the name entry */
+		}
+		tap_update();
+		return;
+	}
+	key_set(code, down);
+}
+
+/* ZOOP_TESTTEXT="NAME": typed when a name is asked for, every key down and
+   up at once as on-screen keyboards do, then Enter */
+static void test_text(void)
+{
+	const char *p = getenv("ZOOP_TESTTEXT");
+	for (; p && *p; p++) {
+		SDL_Scancode sc = SDL_GetScancodeFromKey(SDL_tolower((unsigned char)*p));
+		key_event(dos_scancode(sc), 1);
+		key_event(dos_scancode(sc), 0);
+	}
+	if (p) { key_event(0x1c, 1); key_event(0x1c, 0); }
+}
+
+void plat_text_input(int on)
+{
+	if (on == text_on) return;
+	text_on = on;
+	tap_head = tap_tail = 0;
+	if (tap_cur) key_set(tap_cur, 0);
+	tap_cur = 0;
+	if (on) {
+		SDL_Rect r = { 0, 0, SCREEN_W, SCREEN_H };
+		SDL_SetTextInputRect(&r);
+		if (SDL_HasScreenKeyboardSupport()) SDL_StartTextInput();
+		test_text();
+	} else {
+		if (SDL_HasScreenKeyboardSupport()) SDL_StopTextInput();
 	}
 }
 
@@ -350,8 +422,8 @@ static void virt_set(int *held, int k, int on)
 	int was = touch_held[k] || pad_held[k];
 	held[k] = on;
 	if ((touch_held[k] || pad_held[k]) == was) return;
-	key_event(touch_bind[k][0], !was);
-	if (touch_bind[k][1] && touch_bind[k][1] != touch_bind[k][0]) key_event(touch_bind[k][1], !was);
+	if (touch_bind[k][0]) key_set(touch_bind[k][0], !was);
+	if (touch_bind[k][1] && touch_bind[k][1] != touch_bind[k][0]) key_set(touch_bind[k][1], !was);
 }
 
 /* The gamepad as the keyboard, so it works in the menus and in play with
@@ -580,6 +652,7 @@ void plat_pump(void)
 		}
 	}
 	pad_update();
+	if (text_on) tap_update();
 }
 
 void plat_mouse(int *x, int *y, int *buttons)

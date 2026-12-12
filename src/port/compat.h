@@ -55,6 +55,11 @@ FILE *port_fopen(const char *name, const char *mode);
 void port_idle(void);
 #define PORT_IDLE() port_idle()
 
+/* Name entry starts and ends: shows and hides the on-screen keyboard on
+   phones, and makes sure each key typed there is seen by the game. */
+#define PORT_TEXTINPUT(on) plat_text_input(on)
+void plat_text_input(int on);
+
 /* The 64K VGA window at 0xa0000. SvgaSetBank swaps the bank in and out of
    it, so pointers the game keeps into the window stay valid. */
 extern unsigned char port_vga_window[65536];
