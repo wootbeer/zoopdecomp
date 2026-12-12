@@ -54,9 +54,10 @@ Needs the Android SDK with NDK 26.3.11579264 and CMake 3.22.1 (Android Studio in
     cd android
     ./gradlew assembleDebug
 
-The first build downloads SDL2's source, whose Java activity the app uses. Install `app/build/outputs/apk/debug/app-debug.apk`, start it once,
-then copy the game files (GFX and SFX folders, SAMPLE.AD, SAMPLE.OPL, ...) into `Android/data/io.github.wootbeer.zoop/files` on the phone's storage
-(over USB, or with a file manager that can reach that folder) and start it again. Back is Esc. A controller works too.
+The first build downloads SDL2's source, whose Java activity the app uses. Install `app/build/outputs/apk/debug/app-debug.apk` and start it:
+the first time, it asks for your Zoop folder (the one with the GFX and SFX folders and SAMPLE.AD) and copies it into the app (about 4 MB).
+Choose Folder opens the system folder picker; Type Folder Path is for devices without one. To pick other files later, long-press the icon and choose
+Change game files. You can still copy the files by hand into `Android/data/io.github.wootbeer.zoop/files` instead. Back is Esc. A controller works too.
 
 Settings and high scores (ZOOP.SET, HISCCON.DAT, HISCLEV.DAT) are saved in your user folder, so the game folder can be read only:  
 `%APPDATA%\ZoopDecomp\Zoop` on Windows, `~/.local/share/ZoopDecomp/Zoop` on Linux. The files are the same as the original's.
