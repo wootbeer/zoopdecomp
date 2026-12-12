@@ -198,6 +198,9 @@ final class TouchControls extends View {
 	private final Path arrow = new Path();
 	private int sent = -1;
 
+	/** A touch on none of the controls (while a name is asked for: brings the keyboard back) */
+	Runnable onEmptyTouch;
+
 	TouchControls(Activity activity) {
 		super(activity);
 		this.activity = activity;
@@ -314,7 +317,10 @@ final class TouchControls extends View {
 				int i = e.getActionIndex();
 				float x = e.getX(i), y = e.getY(i);
 				Control k = hit(x, y);
-				if (k == null) break;
+				if (k == null) {
+					if (onEmptyTouch != null) onEmptyTouch.run();
+					break;
+				}
 				if (k.action.equals("menu")) {
 					if (haptic) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
 					releaseAll();

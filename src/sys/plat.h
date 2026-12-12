@@ -53,9 +53,10 @@ void plat_mouse(int *x, int *y, int *buttons);
 void plat_joystick(int *x, int *y, int *buttons, int *present);
 
 /* The game's key bindings, for the touch controls (set 1 scan codes) */
-/* On while the game asks for a name: shows the on-screen keyboard where
-   there is one, and turns each key typed into a press the game can see */
-void plat_text_input(int on);
+/* On while the game asks for a name (shown at x,y,w,h on the 640x480
+   screen): shows the on-screen keyboard where there is one, and turns each
+   key typed into a press the game can see */
+void plat_text_input(int on, int x, int y, int w, int h);
 
 void plat_touch_bind(int up, int down, int left, int right, int fire, int pause);
 

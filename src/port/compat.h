@@ -57,8 +57,8 @@ void port_idle(void);
 
 /* Name entry starts and ends: shows and hides the on-screen keyboard on
    phones, and makes sure each key typed there is seen by the game. */
-#define PORT_TEXTINPUT(on) plat_text_input(on)
-void plat_text_input(int on);
+#define PORT_TEXTINPUT(on, x, y, w, h) plat_text_input(on, x, y, w, h)
+void plat_text_input(int on, int x, int y, int w, int h);
 
 /* The 64K VGA window at 0xa0000. SvgaSetBank swaps the bank in and out of
    it, so pointers the game keeps into the window stay valid. */

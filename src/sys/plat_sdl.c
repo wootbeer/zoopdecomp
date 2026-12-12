@@ -4,6 +4,9 @@
 #include "plat.h"
 #include "ail.h"
 #include <SDL.h>
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
@@ -379,7 +382,29 @@ static void test_text(void)
 	if (p) { key_event(0x1c, 1); key_event(0x1c, 0); }
 }
 
-void plat_text_input(int on)
+/* Android: ZoopActivity.nameEntry(on, y) -- it makes sure a keyboard comes
+   up (the system's, or its own if that can't show), y the text's middle as
+   a fraction of the screen's height */
+static void android_name_entry(int on, float y)
+{
+#ifdef __ANDROID__
+	JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+	jobject act = (jobject)SDL_AndroidGetActivity();
+	jclass cls;
+	jmethodID m;
+	if (!env || !act) return;
+	cls = (*env)->GetObjectClass(env, act);
+	m = (*env)->GetMethodID(env, cls, "nameEntry", "(ZF)V");
+	if (m) (*env)->CallVoidMethod(env, act, m, (jboolean)(on ? 1 : 0), (jfloat)y);
+	if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+	(*env)->DeleteLocalRef(env, cls);
+	(*env)->DeleteLocalRef(env, act);
+#else
+	(void)on; (void)y;
+#endif
+}
+
+void plat_text_input(int on, int x, int y, int w, int h)
 {
 	if (on == text_on) return;
 	text_on = on;
@@ -387,12 +412,26 @@ void plat_text_input(int on)
 	if (tap_cur) key_set(tap_cur, 0);
 	tap_cur = 0;
 	if (on) {
-		SDL_Rect r = { 0, 0, SCREEN_W, SCREEN_H };
+		/* where the name is, in window pixels (the 4:3 picture centred), so
+		   the window can be moved up above the keyboard to show it */
+		int ww = SCREEN_W, wh = SCREEN_H;
+		float sc, ox, oy;
+		SDL_Rect r;
+		if (window) SDL_GetWindowSize(window, &ww, &wh);
+		sc = (float)ww / SCREEN_W < (float)wh / SCREEN_H ? (float)ww / SCREEN_W : (float)wh / SCREEN_H;
+		ox = (ww - SCREEN_W * sc) / 2;
+		oy = (wh - SCREEN_H * sc) / 2;
+		r.x = (int)(ox + x * sc);
+		r.y = (int)(oy + y * sc);
+		r.w = (int)(w * sc);
+		r.h = (int)(h * sc);
 		SDL_SetTextInputRect(&r);
 		if (SDL_HasScreenKeyboardSupport()) SDL_StartTextInput();
+		android_name_entry(1, wh > 0 ? (r.y + r.h / 2.0f) / wh : 0.5f);
 		test_text();
 	} else {
 		if (SDL_HasScreenKeyboardSupport()) SDL_StopTextInput();
+		android_name_entry(0, 0);
 	}
 }
 
@@ -676,8 +715,6 @@ void plat_pump(void)
 static SDL_atomic_t java_mask, java_pause;
 
 #ifdef __ANDROID__
-#include <jni.h>
-
 JNIEXPORT void JNICALL Java_io_github_wootbeer_zoop_TouchControls_nativeButtons(JNIEnv *env, jclass cls, jint mask)
 {
 	(void)env; (void)cls;

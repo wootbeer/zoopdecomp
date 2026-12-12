@@ -934,7 +934,7 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #include <i86.h>                    // int386, int386x, union REGS, delay
 #include <conio.h>                  // inp, outp
 #define PORT_IDLE()                 // the port shows the screen and reads input here
-#define PORT_TEXTINPUT(on)          // the port shows a phone's on-screen keyboard here
+#define PORT_TEXTINPUT(on, x, y, w, h)  // the port shows a phone's on-screen keyboard here (for the text at x,y,w,h)
 #define VGA_WINDOW  ((UBYTE *) 0xa0000)     // VESA bank window
 #define BANK_COPY(i) 65536                  // bytes Copy2Svga copies to bank i
 #define GLINE(n)    GLine[n]                // GLine[] indexed by a sprite's line (may be out of range)
