@@ -330,7 +330,7 @@ static int touch_bind[T_COUNT][2] = {
 	{ 0x1c, 0x1d }, { 0x01, 0 }, { 0x19, 0 }
 };
 static int touch_on;
-static int touch_held[T_COUNT];
+static int touch_held[T_COUNT], pad_held[T_COUNT];
 static struct { SDL_FingerID id; float x, y; int used; } fingers[10];
 
 typedef struct { float x, y, r; } Spot;
@@ -341,6 +341,46 @@ void plat_touch_bind(int up, int down, int left, int right, int fire, int pause)
 	touch_bind[T_UP][1] = up; touch_bind[T_DOWN][1] = down;
 	touch_bind[T_LEFT][1] = left; touch_bind[T_RIGHT][1] = right;
 	touch_bind[T_FIRE][1] = fire; touch_bind[T_PAUSE][0] = pause;
+}
+
+/* A button of the touch controls or the gamepad changed: press or release
+   its keys unless the other one still holds them */
+static void virt_set(int *held, int k, int on)
+{
+	int was = touch_held[k] || pad_held[k];
+	held[k] = on;
+	if ((touch_held[k] || pad_held[k]) == was) return;
+	key_event(touch_bind[k][0], !was);
+	if (touch_bind[k][1] && touch_bind[k][1] != touch_bind[k][0]) key_event(touch_bind[k][1], !was);
+}
+
+/* The gamepad as the keyboard, so it works in the menus and in play with
+   the game's default keyboard controls (handhelds have no keyboard).
+   D-pad / left stick: the direction keys. A, B, X, Y: Fire (and Enter, which
+   skips the screens between levels). Start: Pause. Back/Select: Esc, which
+   leaves a game and, on the title screen, quits; it is kept off the face
+   buttons for that reason. */
+static void pad_update(void)
+{
+	int want[T_COUNT] = { 0 }, k, ax, ay;
+	if (pad) {
+		ax = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX);
+		ay = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
+		want[T_UP] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP) || ay < -16000;
+		want[T_DOWN] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN) || ay > 16000;
+		want[T_LEFT] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT) || ax < -16000;
+		want[T_RIGHT] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) || ax > 16000;
+		want[T_FIRE] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) ||
+		               SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) ||
+		               SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X) ||
+		               SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_Y);
+		want[T_PAUSE] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START);
+		want[T_ESC] = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK);
+	}
+	for (k = 0; k < T_COUNT; k++) {
+		if (want[k] && touch_on) touch_on = 0;  /* playing with the pad: hide the touch controls */
+		virt_set(pad_held, k, want[k]);
+	}
 }
 
 static void touch_layout(int w, int h)
@@ -377,12 +417,7 @@ static void touch_update(void)
 			if (ex * ex + ey * ey < rr * rr) want[k] = 1;
 		}
 	}
-	for (k = 0; k < T_COUNT; k++) {
-		if (want[k] == touch_held[k]) continue;
-		touch_held[k] = want[k];
-		key_event(touch_bind[k][0], want[k]);
-		if (touch_bind[k][1] != touch_bind[k][0]) key_event(touch_bind[k][1], want[k]);
-	}
+	for (k = 0; k < T_COUNT; k++) virt_set(touch_held, k, want[k]);
 }
 
 static void touch_finger(SDL_TouchFingerEvent *f, int down)
@@ -468,10 +503,48 @@ static void test_keys(void)
 	}
 }
 
+/* ZOOP_TESTPAD="ms:+b,ms:-b,...": the same for a virtual game controller's
+   buttons (SDL_GameControllerButton numbers, hex) */
+static void test_pad(void)
+{
+	static const char *p;
+	static int init;
+	static uint64_t start;
+	static SDL_Joystick *joy;
+	if (!init) {
+		SDL_VirtualJoystickDesc d;
+		int idx;
+		init = 1;
+		p = getenv("ZOOP_TESTPAD");
+		if (!p) return;
+		SDL_zero(d);
+		d.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+		d.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+		d.naxes = SDL_CONTROLLER_AXIS_MAX;
+		d.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+		idx = SDL_JoystickAttachVirtualEx(&d);
+		joy = idx >= 0 ? SDL_JoystickOpen(idx) : NULL;
+		if (!joy) { p = NULL; return; }
+		start = plat_ticks_us();
+	}
+	while (p && *p) {
+		char *end;
+		unsigned long t = strtoul(p, &end, 10);
+		int down, b;
+		if (*end != ':' || (end[1] != '+' && end[1] != '-')) { p = NULL; break; }
+		if ((plat_ticks_us() - start) / 1000 < t) break;
+		down = end[1] == '+';
+		b = (int)strtol(end + 2, &end, 16);
+		SDL_JoystickSetVirtualButton(joy, b, down);
+		p = *end == ',' ? end + 1 : NULL;
+	}
+}
+
 void plat_pump(void)
 {
 	SDL_Event e;
 	test_keys();
+	test_pad();
 	while (SDL_PollEvent(&e)) {
 		switch (e.type) {
 		case SDL_QUIT:
@@ -506,6 +579,7 @@ void plat_pump(void)
 			break;
 		}
 	}
+	pad_update();
 }
 
 void plat_mouse(int *x, int *y, int *buttons)

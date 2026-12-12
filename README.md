@@ -39,7 +39,11 @@ Building
     cmake --build build --config Release
 
 SDL2 is downloaded if it is not installed. `tools/release.sh` makes the Linux (and Steam Deck) and Windows packages, with SDL2 built in. Run `zoop` with the game folder next to it, in a Zoop95 folder next to it, or give the folder: `zoop path/to/Zoop95`.  
-F11 or Alt+Enter toggles full screen. A game controller works as the joystick.
+F11 or Alt+Enter toggles full screen.
+
+Game controllers (and handhelds such as the Steam Deck or Android ones like the Retroid Pocket) work everywhere, in the menus and in play, with no setup:
+D-pad or left stick moves, A / B / X / Y fire (and skip the screens between levels), Start pauses, Back/Select is Esc (leaves a game; on the title screen it quits).
+The controller presses the game's keys, so keep "Keyboard" as the control method in Options. Choosing "Joystick" there also works.
 
 Touch: a d-pad and Fire button appear in the black bars beside the picture (or in its corners on 4:3 screens), with Esc and Pause above them.
 They press the keys set up in the game's options, so they work in the menus and in play. On a PC they appear once the screen is touched (`ZOOP_TOUCH=1` shows them from the start).
