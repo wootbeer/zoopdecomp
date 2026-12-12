@@ -78,8 +78,12 @@ def compare(le, obj, name, addr, size, verbose):
     o, e = rng[key]
     mine = obj.code[o:e]
     n = size or len(mine)
+    # our range may hold unnamed static code after the function (out-of-line
+    # copies of inline helpers); compare it too, the exe should have it there
+    if len(mine) - n > 3: n = len(mine)
     orig = le.read(addr, n)
-    mine = mine[:n] if len(mine) >= n else mine + b'\0' * 0
+    full = len(mine)
+    mine = mine[:n]
     masked = set()
     for r in obj.relocs:
         if o <= r < o + n:
@@ -101,8 +105,9 @@ def compare(le, obj, name, addr, size, verbose):
         a = mine[k] if k < len(mine) else None
         b = orig[k] if k < len(orig) else None
         if a != b: diff += 1
-    status = 'OK' if diff == 0 and len(mine) == len(orig) else 'DIFF'
-    line = '%-5s %-28s %5d/%-5d %s' % (status, name, diff, n, '' if len(mine) == len(orig) else '(ours %d bytes)' % len(mine))
+    longer = False
+    status = 'OK' if diff == 0 and len(mine) == len(orig) and not longer else 'DIFF'
+    line = '%-5s %-28s %5d/%-5d %s' % (status, name, diff, n, '' if len(mine) == len(orig) and not longer else '(ours %d bytes)' % full)
     if verbose and status != 'OK':
         a = insns(mine, 0, masked, tm); b = insns(orig, 0, masked, to)
         line += '\n' + '\n'.join('    ' + l for l in difflib.unified_diff(b, a, 'original', 'ours', n=2, lineterm=''))

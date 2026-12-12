@@ -17,7 +17,7 @@ The whole game is decompiled to C and the PC port plays it. See [decomp/README.m
 - [x] Main module (`decomp/src/zoop.c`, 130 functions)
 - [x] Graphics and sound (`gfxsound.c`), sprite blitter (`gfxcomp8.asm`, byte exact, and `gfxcomp8.c`)
 - [x] Front end: title, menus, options, keys, high scores, network lobby (`front.c`, 53 functions)
-- [ ] Byte exact build with WATCOM C/C++ 10.0: 125 of 207 functions identical so far (see [decomp/README.md](decomp/README.md#progress))
+- [ ] Byte exact build with WATCOM C/C++ 10.0: 128 of 207 functions identical so far (see [decomp/README.md](decomp/README.md#progress))
 - [x] PC port with SDL2: Linux builds and plays, with OPL3 music and the sampled sound effects
 - [x] Windows build (cross compiled with MinGW; not yet run on Windows)
 - [ ] Windows and Steam Deck tested on the real thing

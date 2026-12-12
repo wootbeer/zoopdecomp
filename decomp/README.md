@@ -67,7 +67,7 @@ Byte-identical functions with WATCOM 10.0 (`tools/build.sh src/FILE.c`):
 
 | Module      | Matching |
 |-------------|----------|
-| zoop.c      | 81 / 130 |
+| zoop.c      | 84 / 130 |
 | front.c     | 26 / 53  |
 | gfxsound.c  | 18 / 24  |
 
@@ -75,5 +75,10 @@ What is left:
 - `xor ah, ah` emitted before `and al, N` instead of after, in about 15 functions
 - stack slot order of locals
 - `imul` for `i * 65536` where the original has `shl` (Copy2Svga); 10.0a or another patch level may differ here
+
+Notes from the matching so far:
+- Initialisers matter, declaration order and names do not: `int x = 0;` versus a later `x = 0;` changes when the code generator first sees x, and with it registers and stack slots.
+- Stack slots and register choice come out of unstable sorts in the code generator (as in Open Watcom's), so they shift only when the set of temporaries changes.
+- Watcom merges identical function tails across functions, so a change in one function can move another's `ret` jumps.
 
 The CD is "10.0 Limited Availability"; some of these may come from a slightly different release.

@@ -288,7 +288,7 @@ BOOL MorphPalStep(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
 {
     UWORD p=0;
     WORD pval,pcmp;
-    BOOL done=FALSE,change=FALSE;
+    BOOL done=FALSE,change;
     UWORD i,sp;
 
     done=TRUE;
@@ -307,9 +307,9 @@ BOOL MorphPalStep(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
                         pval-=speed;
                         if(pval < pcmp) pval=pcmp;
                         }
-                    GPalette[sp]=pval;
                     done=FALSE;
                     change=TRUE;
+                    GPalette[sp]=pval;
                     }
                 }
             if(change) {
@@ -351,17 +351,17 @@ void GMorphPal(UBYTE st,UBYTE en,UWORD speed,UBYTE *palette)
             if((i>=st*3) && (i<=en*3)) {
                 for(sp=0;sp<speed;sp++) {
                     if(GPalette[i]!=palette[i]) {
-                        if(palette[i]>GPalette[i]) GPalette[i]++;
+                        if(GPalette[i]<palette[i]) GPalette[i]++;
                         else GPalette[i]--;
                         done=FALSE;
                         }
                     if(GPalette[i+1]!=palette[i+1]) {
-                        if(palette[i+1]>GPalette[i+1]) GPalette[i+1]++;
+                        if(GPalette[i+1]<palette[i+1]) GPalette[i+1]++;
                         else GPalette[i+1]--;
                         done=FALSE;
                         }
                     if(GPalette[i+2]!=palette[i+2]) {
-                        if(palette[i+2]>GPalette[i+2]) GPalette[i+2]++;
+                        if(GPalette[i+2]<palette[i+2]) GPalette[i+2]++;
                         else GPalette[i+2]--;
                         done=FALSE;
                         }
@@ -1926,11 +1926,12 @@ void EnemyAppear()
 UWORD FirstOnLine(UWORD l)
 {
   	SPRITE *e;
-  	WORD r=(l-1)>>2;
+  	WORD r;
   	WORD mnv,cl;
   	UWORD i;
 
   	e=&GSprite[1];
+  	r=(l-1)>>2;
 
   	if(GLine[l-1].count==0) return(0);
   	cl=0;
@@ -1995,11 +1996,12 @@ UWORD FirstOnLine(UWORD l)
 UWORD LastOnLine(UWORD l)
 {
   	SPRITE *e;
-  	WORD r=(l-1)>>2;
+  	WORD r;
   	WORD mnv,cl;
   	UWORD i;
 
   	e=&GSprite[1];
+  	r=(l-1)>>2;
 
   	if(GLine[l-1].count==0) return(0);
   	cl=0;
@@ -2065,13 +2067,14 @@ UWORD CheckCollision(UWORD l,WORD xoff,WORD yoff)
 {
   	SPRITE *s,*e,*hit;
   	WORD sx,sy,sxx,syy;
-  	WORD r=(l-1)>>2;
+  	WORD r;
   	WORD mnv,cl;
   	UWORD i;
 
   	s=&GSprite[0];
   	e=&GSprite[1];
   	sx=s->x+xoff; sy=s->y+yoff;
+  	r=(l-1)>>2;
   	sxx=sx+32; syy=sy+32;
 
   	if(GLine[l-1].count==0) return(0);
@@ -3894,7 +3897,8 @@ void JoystickResponse(UWORD *d, BOOL *f)
 {
     DWORD jx, jy;
 
-    jx = jy = 0;
+    jx = 0;
+    jy = 0;
 
     if (Joy.JOY1x < (JoyNormalx - (JoyNormalx / 4))) jx = -1;
     if (Joy.JOY1x > (JoyNormalx + (JoyNormalx / 4))) jx = 1;
@@ -4686,7 +4690,7 @@ void KillsTrack(void)
 // 0x19234 Maintain the level number digits
 void LevelsTrack(void)
 {
-    WORD i;
+    WORD i, j;
     BOOL spin;
     BYTE tmp[20];
     UWORD dp;
@@ -4709,18 +4713,18 @@ void LevelsTrack(void)
     OldLevel = Level;
 
     itoa(Level, tmp, 10);
-    i = 2 - strlen(tmp);
+    j = 2 - strlen(tmp);
 
     dp = 0;
 
-    while (i < 2) {
-        LDigit[i] = tmp[dp++] - 48;
-        if (LDigit[i] != LODigit[i]) {
-            GSprite[SLevel[i]].id = LODigit[i] + DIGIT0;
-            SPRITENewAnim(SLevel[i], 1, 0);
-            LODigit[i] = LDigit[i];
+    while (j < 2) {
+        LDigit[j] = tmp[dp++] - 48;
+        if (LDigit[j] != LODigit[j]) {
+            GSprite[SLevel[j]].id = LODigit[j] + DIGIT0;
+            SPRITENewAnim(SLevel[j], 1, 0);
+            LODigit[j] = LDigit[j];
         }
-        i++;
+        j++;
     }
 }
 
@@ -4821,7 +4825,7 @@ void PlayerSetup(void)
     GSprite[0].active = TRUE;
     GSprite[0].x = MAPUpdate[(10 * MAPWIDTH) + 20].x;
     GSprite[0].y = MAPUpdate[(10 * MAPWIDTH) + 20].y;
-    GSprite[0].id = PCOLOR1 + (rand() & 3);
+    GSprite[0].id = (rand() & 3) + PCOLOR1;
     GSprite[0].walk = FALSE;
     GSprite[0].fly = FALSE;
     GSprite[0].spawnid = -1;
