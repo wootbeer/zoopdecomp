@@ -61,7 +61,7 @@ If Android's keyboard can't show, such as on handhelds whose controls count as a
 
 Controls
 --------
-Keyboard: the keys set in the game's Options.
+Keyboard: arrow keys move, Ctrl fires, P pauses, Esc quits. They can be changed in Options > Keyboard.
 
 Controller:
 - D-pad or left stick: move

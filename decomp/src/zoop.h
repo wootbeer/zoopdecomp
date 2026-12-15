@@ -891,9 +891,9 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #define COLOR4          3
 #define PCOLOR1         4           // the player in each colour 4..7
 #define PCOLOR4         7
-#define BOMB1           8
-#define BOMB2           9           // line bomb
-#define BOMB3           10
+#define BOMB1           8           // Proximity Bomb (names from the manual)
+#define BOMB2           9           // Line Bomb
+#define BOMB3           10          // Colour Bomb
 #define EXPLODE         11          // id < EXPLODE: something on a line
 #define COLORHIT1       12          // + enemy colour
 #define STROBE          16
@@ -903,7 +903,7 @@ extern volatile UBYTE KEY[128];                       // 13d4fc key down flags b
 #define DIGIT0          20          // the ten rolling panel digits 20..29
 #define DIGIT9          29
 #define SCORE100        30          // SCORE100 + multiplier - 1
-#define BONUSB          38          // spring lying on a line
+#define BONUSB          38          // Bonus Spring lying on a line
 #define BONUSO          39          // spring collected, in the panel
 #define PAUSED          40
 #define LIGHTBEAM       41
@@ -1017,8 +1017,8 @@ UWORD LastOnLine(UWORD l);
 UWORD CheckCollision(UWORD l,WORD xoff,WORD yoff);
 BOOL GCheckGameOver();
 void SetStar(WORD x,WORD y,WORD dx,WORD dy);
-void Bonus5000();
-void Bonus10000();
+void Bonus5000();                       // a full column (5 shapes in one shot)
+void Bonus10000();                      // a full row (8 shapes)
 void ScoreFly(WORD x,WORD y);
 BOOL CheckPause();
 void Event_Pause();
